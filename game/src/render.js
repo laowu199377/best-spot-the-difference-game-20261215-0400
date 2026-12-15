@@ -1,5 +1,5 @@
 // The gallery wall: HUD, framed paintings, magnifier, blink-compare, menus.
-import { SCENES, SCENE_W, SCENE_H, makeLevel, diffCountFor, LIE_LABEL } from './scenes.js';
+import { SCENES, SCENE_W, SCENE_H, makeLevel, diffCountFor, LIE_KINDS, LIE_LABEL } from './scenes.js';
 import { MODES, RESTORER_PERIOD } from './engine.js';
 import { drawPainting } from './paint.js';
 import { sfx } from './audio.js';
@@ -103,8 +103,8 @@ export function getButtons(game) {
     }));
     SCENES.forEach((s, i) => {
       btns.push({
-        id: `scene:${i}`, x: 56 + (i % 6) * 198, y: 316 + Math.floor(i / 6) * 196,
-        w: 184, h: 182, label: s.name, scene: i,
+        id: `scene:${i}`, x: 56 + (i % 8) * 147, y: 316 + Math.floor(i / 8) * 190,
+        w: 136, h: 175, label: s.name, scene: i,
       });
     });
     return btns;
@@ -143,11 +143,11 @@ function fmtTime(sec) {
 function header(ctx, game) {
   text(ctx, 'FORGED!', 36, 40, 40, GOLD, 'left', 'Georgia, serif', '700');
   text(ctx, 'The forgery repaints itself every 20 seconds.', 232, 30, 16.5, CREAM, 'left', 'Georgia, serif', 'italic');
-  text(ctx, '12 scenes · 5 modes · 8 kinds of lies', 232, 54, 13, 'rgba(244,234,210,0.66)', 'left', sans);
+  text(ctx, '16 scenes · 5 modes · 8 kinds of lies', 232, 54, 13, 'rgba(244,234,210,0.66)', 'left', sans);
 
   if (game.screen === 'menu') {
     const totalStars = Object.values(game.save.stars).reduce((a, b) => a + b, 0);
-    text(ctx, `★ ${totalStars} / 36`, W - 36, 38, 22, GOLD, 'right', sans, '700');
+    text(ctx, `★ ${totalStars} / 48`, W - 36, 38, 22, GOLD, 'right', sans, '700');
     if (game.save.best.blitz) text(ctx, `Blitz best ${game.save.best.blitz}`, W - 36, 66, 13, 'rgba(244,234,210,0.7)', 'right', sans);
     return;
   }
@@ -160,15 +160,25 @@ function header(ctx, game) {
   text(ctx, `${game.remaining} ${game.remaining === 1 ? 'lie' : 'lies'} left`, cx, 30, 25, CREAM, 'center', 'Georgia, serif', '700');
   text(ctx, `${game.foundCount} of ${game.totalDiffs} found · ${game.level.scene.name}`, cx, 56, 13, 'rgba(244,234,210,0.7)', 'center', sans);
   if (game.restorerActive) {
-    const bw = 340; const bx = cx - bw / 2; const by = 76;
+    const bw = 340; const bx = cx - bw / 2; const by = 74;
     const frac = Math.max(0, game.restorerIn / RESTORER_PERIOD);
-    drawBrushIcon(ctx, bx - 24, by + 8, 0.85, -0.7 + Math.sin(performance.now() / 300) * 0.08);
-    ctx.fillStyle = 'rgba(0,0,0,0.45)';
-    rr(ctx, bx, by, bw, 15, 7); ctx.fill();
+    // brush parked clear of the bar so it never covers the countdown text
+    drawBrushIcon(ctx, bx - 34, by + 10, 0.8, -0.7 + Math.sin(performance.now() / 300) * 0.08);
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    rr(ctx, bx, by, bw, 20, 10); ctx.fill();
     const urgent = game.restorerIn < 5;
     ctx.fillStyle = urgent ? '#e2543e' : '#f2a65a';
-    if (frac > 0.01) { rr(ctx, bx + 2, by + 2, (bw - 4) * frac, 11, 5); ctx.fill(); }
-    text(ctx, `RESTORER REPAINTS IN ${Math.ceil(game.restorerIn)}s`, cx, by + 8, 11.5, '#fff6e0', 'center', sans, '800');
+    if (frac > 0.01) { rr(ctx, bx + 2, by + 2, (bw - 4) * frac, 16, 8); ctx.fill(); }
+    // dark outline keeps the label readable over the orange fill
+    ctx.font = `800 12px ${sans}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(43,22,4,0.9)';
+    const label = `RESTORER REPAINTS IN ${Math.ceil(game.restorerIn)}s`;
+    ctx.strokeText(label, cx, by + 10.5);
+    ctx.fillStyle = '#fff6e0';
+    ctx.fillText(label, cx, by + 10.5);
   } else if (game.mode === 'zen') {
     text(ctx, 'Zen: the restorer is on holiday', cx, 84, 13, 'rgba(168,230,180,0.9)', 'center', sans, 'italic');
   }
@@ -186,20 +196,20 @@ function drawMenu(ctx, game, view) {
   text(ctx, 'Click a difference · hold SPACE to blink-compare · H hint · arrows + Enter also mark · M mute', W / 2, 172, 13.5, 'rgba(244,234,210,0.62)', 'center', sans);
   const buttons = getButtons(game);
   for (const b of buttons.slice(0, 5)) drawButton(ctx, b, view);
-  text(ctx, 'THE CAMPAIGN — twelve paintings', 56, 300, 14, GOLD, 'left', sans, '800');
+  text(ctx, 'THE CAMPAIGN — sixteen paintings', 56, 300, 14, GOLD, 'left', sans, '800');
   for (const b of buttons.slice(5)) {
     const hover = view.mouse.x >= b.x && view.mouse.x <= b.x + b.w && view.mouse.y >= b.y && view.mouse.y <= b.y + b.h;
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = hover ? 22 : 12; ctx.shadowOffsetY = 5;
     ctx.fillStyle = '#a87c2a';
-    rr(ctx, b.x - 4, b.y - 4, b.w + 8, 138, 6); ctx.fill();
+    rr(ctx, b.x - 4, b.y - 4, b.w + 8, 129, 6); ctx.fill();
     ctx.restore();
-    ctx.drawImage(scenePreview(b.scene), b.x, b.y, b.w, 130);
-    if (hover) { ctx.strokeStyle = GOLD; ctx.lineWidth = 3; rr(ctx, b.x - 4, b.y - 4, b.w + 8, 138, 6); ctx.stroke(); }
-    text(ctx, `${b.scene + 1}. ${b.label.replace(/^The /, '')}`, b.x + 2, b.y + 148, 14, CREAM, 'left', 'Georgia, serif', '700');
+    ctx.drawImage(scenePreview(b.scene), b.x, b.y, b.w, 121);
+    if (hover) { ctx.strokeStyle = GOLD; ctx.lineWidth = 3; rr(ctx, b.x - 4, b.y - 4, b.w + 8, 129, 6); ctx.stroke(); }
+    text(ctx, `${b.scene + 1}. ${b.label.replace(/^The /, '')}`, b.x + 2, b.y + 141, 13, CREAM, 'left', 'Georgia, serif', '700');
     const stars = game.save.stars[b.scene] || 0;
-    text(ctx, '★'.repeat(stars) + '☆'.repeat(3 - stars), b.x + b.w - 2, b.y + 148, 15, GOLD, 'right', sans);
-    text(ctx, `${diffCountFor(b.scene, 'campaign')} lies`, b.x + 2, b.y + 168, 12, 'rgba(244,234,210,0.62)', 'left', sans);
+    text(ctx, '★'.repeat(stars) + '☆'.repeat(3 - stars), b.x + b.w - 2, b.y + 161, 14, GOLD, 'right', sans);
+    text(ctx, `${diffCountFor(b.scene, 'campaign')} lies`, b.x + 2, b.y + 161, 12, 'rgba(244,234,210,0.62)', 'left', sans);
   }
 }
 
@@ -234,6 +244,50 @@ function drawFoundRings(ctx, game, panel, mirror) {
   ctx.restore();
 }
 
+// The evidence column: eight chips in the 88px gap between the paintings, one
+// per kind of lie, showing caught/total for this canvas. A kind fully caught
+// turns green with a tick; a kind this painting does not contain sits dimmed.
+function drawEvidenceColumn(ctx, game) {
+  const cx = W / 2;
+  const chipW = 76;
+  const chipH = 54;
+  const gap = 7;
+  const top = PANELS[0].y + 8;
+  text(ctx, 'EVIDENCE', cx, PANELS[0].y - 5, 10.5, GOLD, 'center', sans, '800');
+  LIE_KINDS.forEach((kind, i) => {
+    const diffs = game.level.diffs.filter((d) => d.type === kind);
+    const total = diffs.length;
+    const found = diffs.filter((d) => d.found).length;
+    const done = total > 0 && found === total;
+    const x = cx - chipW / 2;
+    const y = top + i * (chipH + gap);
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
+    ctx.fillStyle = done ? 'rgba(22,74,43,0.94)' : total ? 'rgba(26,18,10,0.9)' : 'rgba(26,18,10,0.45)';
+    rr(ctx, x, y, chipW, chipH, 9); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = done ? '#37d67a' : total ? 'rgba(217,164,65,0.6)' : 'rgba(217,164,65,0.25)';
+    ctx.lineWidth = done ? 2 : 1.4;
+    rr(ctx, x, y, chipW, chipH, 9); ctx.stroke();
+    // shrink the label to fit the chip ('re-patterned' is the long one)
+    let size = 11;
+    ctx.font = `600 ${size}px ${sans}`;
+    while (ctx.measureText(LIE_LABEL[kind]).width > chipW - 8 && size > 8) {
+      size -= 0.5;
+      ctx.font = `600 ${size}px ${sans}`;
+    }
+    text(ctx, LIE_LABEL[kind], cx, y + 16, size,
+      done ? '#b8f4cd' : total ? 'rgba(244,234,210,0.85)' : 'rgba(244,234,210,0.4)',
+      'center', sans, '600');
+    if (total === 0) {
+      text(ctx, '—', cx, y + 38, 16, 'rgba(244,234,210,0.35)', 'center', sans, '700');
+    } else {
+      text(ctx, done ? `✓ ${found}/${total}` : `${found}/${total}`, cx, y + 38, 17,
+        done ? '#7df0a8' : found ? '#ffb454' : CREAM, 'center', sans, '800');
+    }
+  });
+}
+
 function drawPlay(ctx, game, view) {
   const mirror = game.mode === 'mirror';
   PANELS.forEach((panel, i) => {
@@ -247,6 +301,7 @@ function drawPlay(ctx, game, view) {
     plaque(ctx, panel.x + SCENE_W / 2, panel.y + SCENE_H + 22, panel.label,
       i === 0 ? game.level.scene.name : mirror ? 'mirrored — left is right' : 'spot the lies');
   });
+  drawEvidenceColumn(ctx, game);
 
   // brush animation sweeping the spot where a lie used to be (forgery only)
   if (game.brushAnim) {
@@ -303,7 +358,7 @@ function drawPlay(ctx, game, view) {
     ctx.restore();
   }
   for (const b of getButtons(game)) drawButton(ctx, b, view, b.id === 'blink' && game.blinkHeld);
-  text(ctx, 'magnifier follows your mouse · click either painting', 640, 762, 12.5, 'rgba(244,234,210,0.55)', 'center', sans);
+  text(ctx, 'lens follows mouse · click a painting', 640, 762, 12.5, 'rgba(244,234,210,0.55)', 'center', sans);
 }
 
 function drawBlink(ctx, game) {
@@ -341,7 +396,7 @@ function drawMagnifier(ctx, game, view) {
   const mirror = game.mode === 'mirror' && panelIndex === 1;
   const lx = mirror ? SCENE_W - (mouse.x - panel.x) : mouse.x - panel.x;
   const ly = mouse.y - panel.y;
-  const R = 92; const zoom = 1.9;
+  const R = 76; const zoom = 2.0;
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
   ctx.beginPath(); ctx.arc(mouse.x, mouse.y, R, 0, Math.PI * 2);

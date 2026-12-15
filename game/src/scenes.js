@@ -1,6 +1,7 @@
-// The twelve paintings and the lie engine. Every scene is generated from a seed:
-// a backdrop, a cast of vector props, and 7-12 differences of eight kinds planted
-// in the forgery. The restorer can un-plant a lie and plant a fresh one elsewhere.
+// The sixteen paintings and the lie engine. Every scene is generated from a seed:
+// a backdrop, a cast of vector props placed where they belong (birds up top, fish
+// in the water), and 7-12 differences of eight kinds planted in the forgery.
+// The restorer can un-plant a lie and plant a fresh one elsewhere.
 import { createRandom } from './random.js';
 
 export const SCENE_W = 560;
@@ -41,7 +42,32 @@ export const SCENES = [
     props: ['fish', 'shell', 'star', 'boat', 'bottle', 'mushroom', 'bird', 'globe'] },
   { name: 'Rooftops, 6 a.m.', back: 'rooftops', sky: ['#f2a65a', '#fde3b8'], ground: '#7a4a52', accent: '#35507a',
     props: ['house', 'cat', 'bird', 'kite', 'lamp', 'tree', 'flag', 'balloon'] },
+  { name: 'The Night Tram', back: 'station', sky: ['#2e2a5e', '#c96f4a'], ground: '#33304a', accent: '#ffd76a',
+    props: ['train', 'lamp', 'clock', 'flag', 'hat', 'crate', 'key', 'bird'] },
+  { name: 'Winter Fair', back: 'festival', sky: ['#1d2a52', '#7a9cc6'], ground: '#42506e', accent: '#e2543e',
+    props: ['balloon', 'tree', 'house', 'lamp', 'star', 'moon', 'cat', 'flag'] },
+  { name: 'The Tea Room', back: 'bakery', sky: ['#bfe3d2', '#f7f3df'], ground: '#6e8a72', accent: '#2a7a6e',
+    props: ['teapot', 'cup', 'book', 'flower', 'hat', 'umbrella', 'cat', 'clock'] },
+  { name: 'Sunset Vineyard', back: 'garden', sky: ['#e86a4a', '#fde0b8'], ground: '#5e6e34', accent: '#8c3b5e',
+    props: ['tree', 'apple', 'barrel', 'crate', 'house', 'bird', 'flower', 'cat'] },
 ];
+
+// Where each prop belongs, as [topRow, bottomRow, idealRow] on the 5-row lattice
+// (row 0 = sky, row 4 = foreground). Birds, kites and moons live up top; fish,
+// boats and shells sit in the water; trees, houses and trains stand mid-to-low;
+// crates, cats and flowers hug the ground; indoor smalls keep to the shelves.
+const PROP_ZONE = {
+  bird: [0, 1, 0.4], kite: [0, 1, 0.3], balloon: [0, 1, 0.3], moon: [0, 1, 0.2],
+  star: [0, 1, 0.4], butterfly: [0, 2, 0.8], flag: [0, 2, 0.8],
+  fish: [3, 4, 3.8], boat: [3, 4, 3.4], shell: [3, 4, 4],
+  tree: [2, 4, 3.2], house: [2, 4, 3.4], lighthouse: [2, 4, 3.2], train: [3, 4, 4],
+  crate: [2, 4, 3.6], barrel: [2, 4, 3.6], cat: [2, 4, 3.4], mushroom: [3, 4, 4],
+  flower: [2, 4, 3.7], apple: [2, 4, 3.5], bread: [2, 4, 3.5],
+  book: [1, 3, 2], cup: [1, 3, 2], teapot: [1, 3, 2], bottle: [1, 3, 2],
+  gear: [1, 3, 2], key: [1, 3, 2], globe: [1, 3, 2], hat: [1, 3, 2],
+  umbrella: [1, 3, 2], lamp: [1, 3, 2], clock: [1, 3, 2], telescope: [1, 3, 1.8],
+};
+const ROW_Y = (row) => 74 + row * 92;
 
 const PALETTE = ['#e2543e', '#f2a65a', '#ffd76a', '#4e9a51', '#2a9d8f', '#3a7bd5',
   '#7a4a9e', '#e86aa8', '#f4f1de', '#8c4a2f', '#35507a', '#c9403d'];
@@ -69,14 +95,71 @@ function castProps(rng, scene) {
   const slots = [];
   for (let row = 0; row < 5; row++) {
     for (let col = 0; col < 7; col++) {
-      slots.push({ x: 52 + col * 76 + rng.range(-16, 16), y: 74 + row * 92 + rng.range(-18, 18) });
+      slots.push({ row, x: 52 + col * 76 + rng.range(-16, 16), y: ROW_Y(row) + rng.range(-18, 18) });
     }
   }
-  const chosen = rng.shuffle(slots).slice(0, 30);
   // Deal kinds round-robin from a shuffled pool so every prop type shows up.
   const kinds = [];
-  while (kinds.length < chosen.length) kinds.push(...rng.shuffle(scene.props));
-  return chosen.map((slot, i) => makeProp(rng, kinds[i], slot.x, slot.y));
+  while (kinds.length < 30) kinds.push(...rng.shuffle(scene.props));
+  kinds.length = 30;
+  // Minimum-cost zone assignment (Hungarian algorithm): every prop pays for
+  // drifting from its ideal row, and leaving its band costs ten times more, so
+  // fish land in the water and birds in the sky even when the ground rows are
+  // crowded. A pinch of noise keeps same-zone props from lining up identically
+  // every seed. Distinct slots mean 30 props, every kind present, no stacking.
+  const zoneOf = (kind) => PROP_ZONE[kind] || [0, 4, 2];
+  const cost = kinds.map((kind) => {
+    const [lo, hi, ideal] = zoneOf(kind);
+    return slots.map((slot) => {
+      const outside = slot.row < lo ? lo - slot.row : slot.row > hi ? slot.row - hi : 0;
+      return outside * 10 + Math.abs(slot.row - ideal) + rng.next() * 0.2;
+    });
+  });
+  return assignMinCost(cost).map((slotIndex, i) => {
+    const slot = slots[slotIndex];
+    return makeProp(rng, kinds[i], slot.x, slot.y);
+  });
+}
+
+// Hungarian assignment for a rectangular cost matrix (rows <= columns):
+// returns, per row, the column it is matched to, minimising the total cost.
+function assignMinCost(cost) {
+  const n = cost.length;
+  const m = cost[0].length;
+  const u = new Array(n + 1).fill(0);
+  const v = new Array(m + 1).fill(0);
+  const p = new Array(m + 1).fill(0); // p[j] = row matched to column j
+  const way = new Array(m + 1).fill(0);
+  for (let i = 1; i <= n; i++) {
+    p[0] = i;
+    let j0 = 0;
+    const minv = new Array(m + 1).fill(Infinity);
+    const used = new Array(m + 1).fill(false);
+    do {
+      used[j0] = true;
+      const i0 = p[j0];
+      let delta = Infinity;
+      let j1 = 0;
+      for (let j = 1; j <= m; j++) {
+        if (used[j]) continue;
+        const cur = cost[i0 - 1][j - 1] - u[i0] - v[j];
+        if (cur < minv[j]) { minv[j] = cur; way[j] = j0; }
+        if (minv[j] < delta) { delta = minv[j]; j1 = j; }
+      }
+      for (let j = 0; j <= m; j++) {
+        if (used[j]) { u[p[j]] += delta; v[j] -= delta; } else minv[j] -= delta;
+      }
+      j0 = j1;
+    } while (p[j0] !== 0);
+    do {
+      const j1 = way[j0];
+      p[j0] = p[j1];
+      j0 = j1;
+    } while (j0);
+  }
+  const match = new Array(n);
+  for (let j = 1; j <= m; j++) if (p[j]) match[p[j] - 1] = j - 1;
+  return match;
 }
 
 function makeDecor(rng) {
@@ -101,12 +184,19 @@ const clone = (o) => ({ ...o });
 export function plantLie(level, rng, type, used) {
   const { scene, forgery } = level;
   if (type === 'appear') {
-    // A brand-new prop where the original has empty canvas.
-    for (let tries = 0; tries < 40; tries++) {
+    // A brand-new prop where the original has empty canvas — dropped in its own
+    // row band, so a painted-in fish still lands in the water, not the sky.
+    // Only the last few tries give up on the band and take any clear spot.
+    const pool = rng.shuffle(scene.props);
+    for (let tries = 0; tries < 60; tries++) {
+      const kind = pool[tries % pool.length];
+      const [lo, hi] = PROP_ZONE[kind] || [0, 4];
       const x = rng.range(56, SCENE_W - 56);
-      const y = rng.range(70, SCENE_H - 56);
+      const y = tries < 45
+        ? rng.range(Math.max(56, ROW_Y(lo) - 34), Math.min(SCENE_H - 56, ROW_Y(hi) + 34))
+        : rng.range(70, SCENE_H - 56);
       if (forgery.some((p) => !p.hidden && Math.hypot(p.x - x, p.y - y) < 74)) continue;
-      const prop = makeProp(rng, rng.pick(scene.props), x, y);
+      const prop = makeProp(rng, kind, x, y);
       prop.extra = true;
       forgery.push(prop);
       return { id: prop.id, objId: prop.id, type, x, y, r: 40, found: false, extra: true };
@@ -175,5 +265,5 @@ export function diffCountFor(sceneIndex, mode) {
   if (mode === 'zen') return 8;
   if (mode === 'daily') return 9;
   if (mode === 'mirror') return 10;
-  return Math.min(12, 7 + Math.floor(sceneIndex / 2)); // campaign ramps 7 -> 12
+  return Math.min(12, 7 + Math.floor(sceneIndex / 3)); // 16 paintings ramp 7 -> 12
 }

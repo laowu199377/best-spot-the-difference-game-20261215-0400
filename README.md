@@ -1,4 +1,4 @@
-# FORGED!: The forgery repaints itself every 20 seconds. 12 scenes, 5 modes, 8 kinds of lies.
+# FORGED!: The forgery repaints itself every 20 seconds. 16 scenes, 5 modes, 8 kinds of lies.
 
 [![make.fun competition](https://make.fun/badge/best-spot-the-difference-game-20261215-0400.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
 [![rank](https://make.fun/badge/best-spot-the-difference-game-20261215-0400/laowu199377/best-spot-the-difference-game-20261215-0400/rank.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
@@ -24,24 +24,31 @@ server, e.g. `node serve.ts`). No network, no build step, no dependencies.
 
 - **Click a difference** in either painting — green rings mark caught lies,
   the counter up top says how many remain
+- **Evidence column** — eight chips between the paintings track each kind of
+  lie (recoloured 1/1, moved 0/1…); a kind fully caught turns green
 - **Hold Space (Blink)** — both paintings merge into one frame flashing
   original/forgery, and lies jump out
-- **Magnifier** — a brass lens follows your mouse, zooming 1.9×
+- **Magnifier** — a brass lens follows your mouse, zooming 2.0×
 - **H** — hint: the curator circles a suspicious corner (−300)
 - **Arrows + Enter** — full keyboard marking · **1–5** pick a mode ·
   **R** replay the painting · **M** mute · **Esc** back to the gallery
 - Wrong clicks cost 150 and break your combo; fast catches chain combo
   bonuses, and beating the restorer's clock pays extra
 
-## Twelve paintings, five modes, eight kinds of lies
+## Sixteen paintings, five modes, eight kinds of lies
 
 Every scene is procedurally painted from a seed — vector props, backdrops,
 canvas grain, no image files: Harbor at Dusk, The Morning Market, Observatory
 Roof, Platform Nine, The Little Bakery, Walled Garden, The Long Library,
-Lighthouse Point, Festival Square, The Clockmaker, Aquarium Hall and
-Rooftops, 6 a.m.
+Lighthouse Point, Festival Square, The Clockmaker, Aquarium Hall, Rooftops,
+6 a.m., The Night Tram, Winter Fair, The Tea Room and Sunset Vineyard. Props
+are placed where they belong — birds, kites and moons up top, fish and boats
+in the water, trees and houses standing mid-canvas, crates and cats on the
+ground, indoor smalls on their shelves — so a lie reads as a lie, not as
+clutter.
 
-Modes: **Campaign** (all 12 paintings, 7–12 lies, star ratings saved),
+Modes: **Campaign** (all 16 paintings, 7–12 lies ramping up, star ratings
+saved, 48 stars to collect),
 **Daily Forgery** (one seeded painting per day), **Blitz 90** (90 seconds,
 painting after painting, +12s per exposure, wrong clicks −3s), **Zen
 Gallery** (no clock, no restorer) and **Mirror Room** (the forgery hangs
@@ -67,10 +74,12 @@ synthesised WebAudio (chimes, brush swishes, a wrong-note thud).
 
 ## Screenshots
 
-1. `1-play.jpg` — mid-hunt in the harbor: four lies ringed, five still
-   hiding, the restorer seven seconds from repainting, magnifier in hand
-2. `2-map.jpg` — the gallery: five modes and all twelve campaign paintings
-3. `3-mirror.jpg` — Mirror Room at Lighthouse Point, forgery flipped
+1. `1-play.jpg` — mid-hunt in the harbor: four lies ringed, three still
+   hiding, the evidence column tracking each kind, the restorer seven
+   seconds from repainting, magnifier in hand
+2. `2-map.jpg` — the gallery: five modes and all sixteen campaign paintings
+3. `3-mirror.jpg` — Mirror Room at Lighthouse Point, forgery flipped,
+   evidence column between the frames
 4. `4-results.jpg` — forgery exposed: stars and the full tally
 
 ## License

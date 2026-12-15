@@ -4,7 +4,7 @@ import { createRandom, hashSeed } from './random.js';
 import { sfx } from './audio.js';
 
 export const MODES = [
-  { id: 'campaign', name: 'Campaign', blurb: '12 paintings, 7–12 lies each' },
+  { id: 'campaign', name: 'Campaign', blurb: '16 paintings, 7–12 lies each' },
   { id: 'daily', name: 'Daily Forgery', blurb: 'One seeded painting a day' },
   { id: 'blitz', name: 'Blitz 90', blurb: '90 seconds, painting after painting' },
   { id: 'zen', name: 'Zen Gallery', blurb: 'No clock, no restorer' },

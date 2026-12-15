@@ -1,4 +1,4 @@
-// Vector painting: backdrops for the twelve scenes and ~28 prop kinds drawn from
+// Vector painting: backdrops for the sixteen scenes and ~28 prop kinds drawn from
 // primitives. No images, no fonts beyond the system stack — everything is canvas.
 import { SCENE_W, SCENE_H } from './scenes.js';
 
