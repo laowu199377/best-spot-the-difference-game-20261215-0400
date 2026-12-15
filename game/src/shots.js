@@ -1,6 +1,9 @@
 // Staged screenshot scenes (?shot=play|map|mirror|results). Each one drives the
 // real engine: starts a mode, clicks actual lies, lets the restorer clock run —
 // so the frame is a moment a player could really reach, frozen for the camera.
+// The four frames tour the 64-painting campaign: a Wing IV harbor mid-hunt,
+// the Wing III gallery wall, a mirrored Wing III lighthouse, and the results
+// card for the final painting.
 import { PANELS } from './render.js';
 
 function catchLies(game, count) {
@@ -12,13 +15,19 @@ function catchLies(game, count) {
 export function stageShot(name, game, view) {
   if (name === 'map') {
     game.screen = 'menu';
-    game.save.stars = { 0: 3, 1: 2, 2: 3, 3: 1, 4: 2, 12: 2, 13: 1 };
+    game.menuWing = 2; // Wing III, By Lamplight — paintings 33-48
+    game.save.stars = {
+      0: 3, 1: 2, 2: 3, 3: 1, 4: 2, 12: 2, 13: 1, // Wing I progress
+      16: 3, 18: 2, 21: 1, 27: 2, // Wing II
+      32: 3, 33: 2, 35: 3, 39: 1, 44: 2, // Wing III, the wall on show
+      48: 1, 55: 2, // a toe in Wing IV
+    };
     game.save.best.blitz = 12400;
-    view.mouse = { x: 271, y: 388, inside: true }; // hovering the market card
+    view.mouse = { x: 271, y: 406, inside: true }; // hovering the market card
     return;
   }
   if (name === 'mirror') {
-    game.start('mirror', 7, 20261215); // Lighthouse Point, mirrored
+    game.start('mirror', 39, 20261215); // Lighthouse Point, By Lamplight, mirrored
     catchLies(game, 3);
     game.elapsed = 74;
     game.sceneElapsed = 74;
@@ -29,21 +38,23 @@ export function stageShot(name, game, view) {
     return;
   }
   if (name === 'results') {
-    game.start('campaign', 2, 777); // Observatory Roof
+    game.start('campaign', 63, 777); // Sunset Vineyard, The Forger's Cut — painting 64
     catchLies(game, game.totalDiffs);
     game.elapsed = 96;
     game.restorations = 2;
+    game.toastT = 0;
     return;
   }
-  // Default: mid-hunt in the harbor — some lies ringed, several still hiding,
-  // the restorer seven seconds from repainting one, magnifier in hand.
-  game.start('campaign', 0, 20261215);
-  catchLies(game, 4);
+  // Default: mid-hunt in Wing IV's harbor — five lies ringed, five still
+  // hiding, the evidence column tracking each kind, the restorer seven
+  // seconds from repainting one, magnifier in hand.
+  game.start('campaign', 48, 20261215);
+  catchLies(game, 5);
   game.elapsed = 83;
   game.sceneElapsed = 83;
   game.restorerIn = 7;
   game.restorations = 2;
   game.toast = 'The restorer repainted a lie! It moved. Watch the brush…';
   game.toastT = 3;
-  view.mouse = { x: PANELS[1].x + 430, y: PANELS[1].y + 322, inside: true };
+  view.mouse = { x: PANELS[1].x + 452, y: PANELS[1].y + 330, inside: true }; // lens on a forgery boat
 }

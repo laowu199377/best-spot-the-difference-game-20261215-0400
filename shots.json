@@ -1,18 +1,18 @@
 [
   {
     "name": "1-play.jpg",
-    "query": "?shot=play&seed=20261215"
+    "query": "?shot=play&seed=20261216"
   },
   {
     "name": "2-map.jpg",
-    "query": "?shot=map&seed=20261215"
+    "query": "?shot=map&seed=20261217"
   },
   {
     "name": "3-mirror.jpg",
-    "query": "?shot=mirror&seed=20261215"
+    "query": "?shot=mirror&seed=20261218"
   },
   {
     "name": "4-results.jpg",
-    "query": "?shot=results&seed=777"
+    "query": "?shot=results&seed=20261219"
   }
 ]

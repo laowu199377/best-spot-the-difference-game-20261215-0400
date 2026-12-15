@@ -26,6 +26,7 @@ const MIME: Record<string, string> = {
 
 createServer((request, response) => {
   const url = new URL(request.url ?? '/', 'http://localhost');
+  if (url.pathname === '/favicon.ico') { response.writeHead(204).end(); return; }
   let pathname: string;
   try {
     pathname = decodeURIComponent(url.pathname);
@@ -55,5 +56,5 @@ createServer((request, response) => {
   });
   createReadStream(file).pipe(response);
 }).listen(port, '127.0.0.1', () => {
-  console.log(`FORGED! gallery is on http://127.0.0.1:${port} (screenshots: /?shot=play|map|mirror|results)`);
+  console.log(`FORGED! 64-painting gallery is on http://127.0.0.1:${port} (screenshots: /?shot=play|map|mirror|results)`);
 });

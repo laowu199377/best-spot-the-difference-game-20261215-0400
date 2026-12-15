@@ -22,8 +22,19 @@ export function createRandom(seed) {
       return out;
     },
     chance: (p) => next() < p,
+    // n distinct items, seeded — wing guest casts use this so each of the 64
+    // paintings recasts the same way on every load.
+    sample(arr, n) {
+      const pool = arr.slice();
+      const out = [];
+      while (out.length < Math.min(n, pool.length)) {
+        out.push(pool.splice(Math.floor(next() * pool.length), 1)[0]);
+      }
+      return out;
+    },
     // A child stream for one-off jobs (a repaint, a hint) without disturbing this one.
-    fork: (salt = 0) => createRandom((Math.floor(next() * 4294967296) ^ (salt * 2654435761)) >>> 0),
+    fork: (salt = 0) => createRandom(
+      (Math.floor(next() * 4294967296) ^ Math.imul(salt + 1, 2654435761) ^ (salt << 13)) >>> 0),
   };
 }
 

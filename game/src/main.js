@@ -2,7 +2,7 @@
 // H for a hint, arrows + Enter to mark by keyboard, M mute, Esc back to gallery.
 import { Game, MODES } from './engine.js';
 import { draw, getButtons, PANELS, W, H } from './render.js';
-import { SCENE_W, SCENE_H } from './scenes.js';
+import { SCENE_W, SCENE_H, paintingLabel } from './scenes.js';
 import { stageShot } from './shots.js';
 import { sfx } from './audio.js';
 
@@ -51,13 +51,17 @@ function activate(id) {
     const mode = id.slice(5);
     game.start(mode, 0);
     announce(`${MODES.find((m) => m.id === mode).name}. ${game.totalDiffs} lies to find.`);
+  } else if (id.startsWith('wing:')) {
+    game.menuWing = Number(id.slice(5));
+    sfx.wing();
+    announce(`Wing ${game.menuWing + 1} of 4. Sixteen paintings.`);
   } else if (id.startsWith('scene:')) {
     game.start('campaign', Number(id.slice(6)));
-    announce(`${game.level.scene.name}. ${game.totalDiffs} lies to find.`);
+    announce(`${paintingLabel(game.sceneIndex)}. ${game.totalDiffs} lies to find.`);
   } else if (id === 'hint') game.hint();
   else if (id === 'menu') { game.screen = 'menu'; game.blinkHeld = false; announce('Back in the gallery.'); }
   else if (id === 'mute') announce(sfx.toggleMute() ? 'Muted.' : 'Sound on.');
-  else if (id === 'next') { game.nextScene(); announce(`${game.level.scene.name}. ${game.totalDiffs} lies.`); }
+  else if (id === 'next') { game.nextScene(); announce(`${paintingLabel(game.sceneIndex)}. ${game.totalDiffs} lies.`); }
   else if (id === 'replay') { game.start(game.mode, game.sceneIndex, game.runSeed); announce('Same painting, fresh eyes.'); }
   // 'blink' is hold-to-compare, handled by pointerdown/up below.
 }
@@ -113,6 +117,12 @@ window.addEventListener('keydown', (event) => {
   if (key === 'h' && game.screen === 'play') { game.hint(); return; }
   if (key === 'r' && (game.screen === 'play' || game.screen === 'results')) { activate('replay'); return; }
   if (game.screen === 'menu' && /^[1-5]$/.test(key)) { activate(`mode:${MODES[Number(key) - 1].id}`); return; }
+  if (game.screen === 'menu' && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    const step = event.key === 'ArrowRight' ? 1 : 3; // +3 wraps leftwards
+    activate(`wing:${(game.menuWing + step) % 4}`);
+    event.preventDefault();
+    return;
+  }
   if (game.screen === 'results' && event.key === 'Enter') { activate('next'); return; }
   if (game.screen !== 'play') return;
   const step = event.shiftKey ? 42 : 16;
@@ -142,7 +152,7 @@ if (shot) {
   };
   requestAnimationFrame(paintShot);
 } else {
-  announce('FORGED! Pick a mode or a painting. The forgery repaints itself every 20 seconds.');
+  announce('FORGED! 64 scenes, 5 modes, 8 kinds of lies. Pick a mode, a wing, or a painting. The forgery repaints itself every 20 seconds.');
   let last = performance.now();
   const frame = (now) => {
     requestAnimationFrame(frame);

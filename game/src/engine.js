@@ -1,10 +1,10 @@
 // Game state: modes, scoring, the restorer's 20-second repaint, hints, combos.
-import { makeLevel, plantLie, unplantLie, diffCountFor, LIE_KINDS, LIE_LABEL, SCENES } from './scenes.js';
+import { makeLevel, plantLie, unplantLie, diffCountFor, LIE_KINDS, LIE_LABEL, SCENES, LEVEL_COUNT } from './scenes.js';
 import { createRandom, hashSeed } from './random.js';
 import { sfx } from './audio.js';
 
 export const MODES = [
-  { id: 'campaign', name: 'Campaign', blurb: '16 paintings, 7–12 lies each' },
+  { id: 'campaign', name: 'Campaign', blurb: `${LEVEL_COUNT} paintings, 7–14 lies each` },
   { id: 'daily', name: 'Daily Forgery', blurb: 'One seeded painting a day' },
   { id: 'blitz', name: 'Blitz 90', blurb: '90 seconds, painting after painting' },
   { id: 'zen', name: 'Zen Gallery', blurb: 'No clock, no restorer' },
@@ -31,6 +31,7 @@ export class Game {
   constructor() {
     this.screen = 'menu'; // menu | play | results
     this.save = loadSave();
+    this.menuWing = 0; // which of the four wings the gallery menu is showing
     this.mode = 'campaign';
     this.toast = '';
     this.toastT = 0;
@@ -76,6 +77,7 @@ export class Game {
 
   loadScene(sceneIndex, seed) {
     this.sceneIndex = ((sceneIndex % SCENES.length) + SCENES.length) % SCENES.length;
+    this.menuWing = SCENES[this.sceneIndex].wing; // gallery reopens on this wing
     this.level = makeLevel(this.sceneIndex, seed, diffCountFor(this.sceneIndex, this.mode));
     this.restorerIn = RESTORER_PERIOD;
     this.hintMark = null;
@@ -223,7 +225,8 @@ export class Game {
     if (bestKey) this.save.best[bestKey] = Math.max(this.save.best[bestKey] || 0, this.score);
     storeSave(this.save);
     this.screen = 'results';
-    if (won || this.chain > 0) sfx.win(); else sfx.lose();
+    if (won && this.mode === 'campaign' && this.sceneIndex === LEVEL_COUNT - 1) sfx.fanfare();
+    else if (won || this.chain > 0) sfx.win(); else sfx.lose();
   }
 
   nextScene() {

@@ -1,5 +1,8 @@
-// Vector painting: backdrops for the sixteen scenes and ~28 prop kinds drawn from
-// primitives. No images, no fonts beyond the system stack — everything is canvas.
+// Vector painting: backdrops for the sixteen locales (hung in four wings,
+// 64 paintings) and 43 prop kinds drawn from primitives — the original cast
+// plus nine wing guests (anchor, camera, guitar, snowman, pumpkin, crown,
+// gem, rocket, candle) that join from Wing II on. No images, no fonts beyond
+// the system stack — everything is canvas.
 import { SCENE_W, SCENE_H } from './scenes.js';
 
 const INK = 'rgba(38,26,18,0.85)';
@@ -289,6 +292,101 @@ const PROPS = {
     ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
     circle(ctx, -8, -20, 4, 'rgba(255,255,255,0.6)');
   },
+  // ---- wing guests: recast into the prop pool from Wing II on ----
+  anchor(ctx, p) {
+    circle(ctx, 0, -24, 7, p.color);
+    circle(ctx, 0, -24, 3.4, 'rgba(30,20,12,0.9)');
+    line(ctx, 0, -17, 0, 22, p.color, 7);
+    line(ctx, -16, -8, 16, -8, p.color, 6);
+    ctx.beginPath(); ctx.arc(0, 2, 24, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.strokeStyle = p.color; ctx.lineWidth = 7; ctx.stroke();
+    poly(ctx, [[-28, 8], [-14, 12], [-22, 24]], p.color2);
+    poly(ctx, [[28, 8], [14, 12], [22, 24]], p.color2);
+  },
+  camera(ctx, p) {
+    rr(ctx, -28, -16, 56, 36, 6); ctx.fillStyle = p.color; ctx.fill();
+    ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+    rr(ctx, -10, -24, 20, 10, 3); ctx.fillStyle = p.color2; ctx.fill();
+    circle(ctx, 4, 2, 13, INK); circle(ctx, 4, 2, 9, '#3a7bd5'); circle(ctx, 1, -1, 3.5, '#dff2ff');
+    circle(ctx, -20, -8, 4, '#ffe9a8');
+    rr(ctx, 16, -12, 9, 6, 2); ctx.fillStyle = p.color2; ctx.fill();
+  },
+  guitar(ctx, p) {
+    ctx.save(); ctx.rotate(-0.65);
+    ctx.beginPath(); ctx.ellipse(-8, 14, 19, 16, 0, 0, Math.PI * 2);
+    ctx.fillStyle = p.color; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(2, 2, 13, 12, 0, 0, Math.PI * 2);
+    ctx.fillStyle = p.color; ctx.fill();
+    circle(ctx, -3, 8, 6.5, 'rgba(40,22,10,0.9)');
+    rr(ctx, 8, -6, 30, 7, 3); ctx.fillStyle = '#6b4423'; ctx.fill();
+    rr(ctx, 34, -8, 10, 11, 3); ctx.fillStyle = p.color2; ctx.fill();
+    line(ctx, -14, 12, 40, -3, 'rgba(244,241,222,0.85)', 1.6);
+    ctx.restore();
+  },
+  snowman(ctx, p) {
+    circle(ctx, 0, 16, 19, '#f6f9fc'); circle(ctx, 0, -8, 13, '#f6f9fc');
+    ctx.strokeStyle = 'rgba(90,120,150,0.6)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 16, 19, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -8, 13, 0, Math.PI * 2); ctx.stroke();
+    poly(ctx, [[2, -8], [20, -5], [2, -3]], '#f28c28');
+    circle(ctx, -4, -12, 2, INK); circle(ctx, 5, -12, 2, INK);
+    rr(ctx, -11, -30, 22, 7, 3); ctx.fillStyle = p.color; ctx.fill();
+    rr(ctx, -7, -42, 14, 13, 3); ctx.fillStyle = p.color; ctx.fill();
+    line(ctx, -13, 6, -28, -6, '#6b4423', 4); line(ctx, 13, 6, 27, -2, '#6b4423', 4);
+    circle(ctx, 0, 10, 2.6, p.color2); circle(ctx, 0, 19, 2.6, p.color2);
+  },
+  pumpkin(ctx, p) {
+    ctx.beginPath(); ctx.ellipse(0, 6, 26, 21, 0, 0, Math.PI * 2);
+    ctx.fillStyle = p.color; ctx.fill();
+    ctx.strokeStyle = 'rgba(120,50,10,0.55)'; ctx.lineWidth = 2.5;
+    for (const dx of [-15, -7, 7, 15]) {
+      ctx.beginPath(); ctx.ellipse(dx * 0.4, 6, Math.abs(dx), 20, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    poly(ctx, [[-3, -14], [5, -14], [8, -26], [0, -24]], '#4e7a3d');
+    poly(ctx, [[-13, -2], [-5, -2], [-9, 5]], '#3a2410');
+    poly(ctx, [[5, -2], [13, -2], [9, 5]], '#3a2410');
+    ctx.beginPath(); ctx.moveTo(-13, 13); ctx.quadraticCurveTo(0, 20, 13, 13);
+    ctx.strokeStyle = '#3a2410'; ctx.lineWidth = 3.5; ctx.stroke();
+  },
+  crown(ctx, p) {
+    poly(ctx, [[-24, 16], [-26, -14], [-10, 0], [0, -22], [10, 0], [26, -14], [24, 16]], p.color);
+    rr(ctx, -24, 12, 48, 9, 3); ctx.fillStyle = p.color2; ctx.fill();
+    circle(ctx, -26, -17, 4.5, p.color); circle(ctx, 0, -25, 5, p.color); circle(ctx, 26, -17, 4.5, p.color);
+    circle(ctx, -12, 4, 4, '#e2543e'); circle(ctx, 0, 0, 4.6, '#3a7bd5'); circle(ctx, 12, 4, 4, '#4e9a51');
+  },
+  gem(ctx, p) {
+    poly(ctx, [[-20, -12], [20, -12], [8, 24], [-8, 24]], p.color);
+    poly(ctx, [[-20, -12], [-8, -24], [8, -24], [20, -12]], p.color2);
+    poly(ctx, [[-8, -24], [0, -12], [8, -24]], 'rgba(255,255,255,0.65)');
+    line(ctx, -20, -12, 20, -12, 'rgba(255,255,255,0.7)', 2.5);
+    line(ctx, 0, -12, 0, 24, 'rgba(255,255,255,0.45)', 2);
+    poly(ctx, [[-24, -20], [-18, -26], [-16, -18]], '#fff6d8');
+  },
+  rocket(ctx, p) {
+    ctx.save(); ctx.rotate(0.6);
+    ctx.beginPath(); ctx.ellipse(0, -6, 13, 26, 0, 0, Math.PI * 2);
+    ctx.fillStyle = p.color; ctx.fill();
+    poly(ctx, [[-12, 8], [-24, 26], [-8, 20]], p.color2);
+    poly(ctx, [[12, 8], [24, 26], [8, 20]], p.color2);
+    circle(ctx, 0, -12, 7, '#bfe8ff');
+    ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(0, -12, 7, 0, Math.PI * 2); ctx.stroke();
+    poly(ctx, [[-7, 20], [7, 20], [0, 38]], '#f28c28');
+    poly(ctx, [[-4, 20], [4, 20], [0, 31]], '#ffd76a');
+    ctx.restore();
+  },
+  candle(ctx, p) {
+    rr(ctx, -11, -4, 22, 32, 4); ctx.fillStyle = p.color; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, -4, 11, 4, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff6e0'; ctx.fill();
+    poly(ctx, [[-8, -4], [-4, -4], [-5, 8], [-8, 4]], '#fff6e0');
+    line(ctx, 0, -5, 0, -12, INK, 2.5);
+    ctx.beginPath(); ctx.ellipse(2, -21, 6, 10, 0.25, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffb454'; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(2, -18, 3, 5.5, 0.25, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffe9a8'; ctx.fill();
+    rr(ctx, -17, 26, 34, 6, 3); ctx.fillStyle = p.color2; ctx.fill();
+  },
 };
 
 function drawPattern(ctx, p) {
@@ -531,10 +629,41 @@ const BACKDROPS = {
   },
 };
 
+// Wing atmosphere, identical in original and forgery (it is the hanging, not
+// a lie): Wing II rains, Wing III glows by lamplight, Wing IV bleeds oxblood
+// at the edges. Wing I hangs plain, as first painted.
+function wingAtmosphere(ctx, scene, decor) {
+  if (scene.wing === 1) {
+    ctx.strokeStyle = 'rgba(200,228,248,0.35)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const sp of decor.speckles.slice(0, 90)) {
+      ctx.moveTo(sp.x, sp.y);
+      ctx.lineTo(sp.x - 7, sp.y + 22);
+    }
+    ctx.stroke();
+  } else if (scene.wing === 2) {
+    for (const [x, y] of [[120, 130], [440, 110], [280, 330]]) {
+      const glow = ctx.createRadialGradient(x, y, 8, x, y, 190);
+      glow.addColorStop(0, 'rgba(255,196,96,0.30)');
+      glow.addColorStop(1, 'rgba(255,196,96,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 190, y - 190, 380, 380);
+    }
+  } else if (scene.wing === 3) {
+    const edge = ctx.createRadialGradient(SCENE_W / 2, SCENE_H / 2, SCENE_H * 0.3, SCENE_W / 2, SCENE_H / 2, SCENE_H * 0.78);
+    edge.addColorStop(0, 'rgba(110,20,35,0)');
+    edge.addColorStop(1, 'rgba(110,20,35,0.34)');
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, 0, SCENE_W, SCENE_H);
+  }
+}
+
 export function drawPainting(ctx, level, which) {
   const { scene, decor } = level;
   skyGradient(ctx, scene);
   (BACKDROPS[scene.back] || BACKDROPS.harbor)(ctx, scene, decor);
+  wingAtmosphere(ctx, scene, decor);
   // canvas grain, identical in both copies
   ctx.fillStyle = 'rgba(255,250,235,0.10)';
   for (const sp of decor.speckles) ctx.fillRect(sp.x, sp.y, sp.r, sp.r);

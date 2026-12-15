@@ -1,4 +1,5 @@
-// Synthesised gallery sounds: chimes, a wrong-note thud, brush swishes. No files.
+// Synthesised gallery sounds: chimes, a wrong-note thud, brush swishes, and
+// the soft page-turn of switching wings in the 64-painting campaign. No files.
 let ctx = null;
 let muted = false;
 
@@ -59,8 +60,13 @@ export const sfx = {
   brush() { noise(0.45, 0.16, 1400); noise(0.35, 0.1, 2600, 0.12); },
   hint() { tone(1180, 0.16, 'sine', 0.1); tone(1560, 0.2, 'sine', 0.08, 0.1); },
   blink() { noise(0.05, 0.05, 3200); },
+  wing() { noise(0.18, 0.07, 900); tone(523, 0.14, 'triangle', 0.07, 0.05); tone(784, 0.18, 'triangle', 0.06, 0.13); },
   tick() { tone(980, 0.05, 'square', 0.045); },
   win() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.42, 'triangle', 0.16, i * 0.13)); },
+  fanfare() { // painting 64 exposed: the full 64-scene campaign, cleared
+    [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => tone(f, 0.5, 'triangle', 0.16, i * 0.14));
+    noise(0.3, 0.05, 5200, 0.9);
+  },
   lose() { [392, 330, 262].forEach((f, i) => tone(f, 0.4, 'triangle', 0.13, i * 0.16)); },
   toggleMute() { muted = !muted; return muted; },
   get muted() { return muted; },

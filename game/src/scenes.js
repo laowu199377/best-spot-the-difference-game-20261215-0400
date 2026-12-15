@@ -1,7 +1,13 @@
-// The sixteen paintings and the lie engine. Every scene is generated from a seed:
-// a backdrop, a cast of vector props placed where they belong (birds up top, fish
-// in the water), and 7-12 differences of eight kinds planted in the forgery.
-// The restorer can un-plant a lie and plant a fresh one elsewhere.
+// The sixty-four paintings and the lie engine. Sixteen locales hang in four
+// wings (acts): the first hanging, then After Rain, By Lamplight and The
+// Forger's Cut. Each wing repaints the locale in its own palette, swaps part
+// of the prop cast (eight extra prop kinds join from wing two on), and raises
+// the lie count, so all 64 campaign levels are distinct, selectable, starred
+// paintings — 16 locales x 4 wings, generated below and counted by SCENES.
+// Every scene is generated from a seed: a backdrop, a cast of vector props
+// placed where they belong (birds up top, fish in the water), and 7-14
+// differences of eight kinds planted in the forgery. The restorer can
+// un-plant a lie and plant a fresh one elsewhere.
 import { createRandom } from './random.js';
 
 export const SCENE_W = 560;
@@ -16,8 +22,8 @@ export const LIE_LABEL = {
   count: 'recounted',
 };
 
-// kind pools per painting; every prop is drawn by paint.js from primitives.
-export const SCENES = [
+// kind pools per locale; every prop is drawn by paint.js from primitives.
+const BASE_SCENES = [
   { name: 'Harbor at Dusk', back: 'harbor', sky: ['#2b4a73', '#e88ca0'], ground: '#274b63', accent: '#ffb454',
     props: ['boat', 'lamp', 'crate', 'bird', 'barrel', 'flag', 'fish', 'shell'] },
   { name: 'The Morning Market', back: 'market', sky: ['#f7c873', '#fdeec9'], ground: '#b5724a', accent: '#c9403d',
@@ -52,6 +58,66 @@ export const SCENES = [
     props: ['tree', 'apple', 'barrel', 'crate', 'house', 'bird', 'flower', 'cat'] },
 ];
 
+// The four wings. `tint` is mixed into sky/ground/accent, `swaps` is how many
+// of the eight cast slots are recast from `guestProps` (rotated per locale so
+// neighbouring paintings do not all gain the same guests), and `lieBonus`
+// lifts the whole wing's lie count. Wing one is the untouched first hanging,
+// so saved stars for levels 0-15 still point at the same paintings.
+export const WINGS = [
+  { name: 'Wing I', title: 'The First Hanging', suffix: '', tint: null, mix: 0, swaps: 0, lieBonus: 0,
+    guestProps: [] },
+  { name: 'Wing II', title: 'After Rain', suffix: ', After Rain', tint: '#3a6b8c', mix: 0.34, swaps: 2, lieBonus: 1,
+    guestProps: ['anchor', 'camera', 'pumpkin', 'gem', 'umbrella', 'shell', 'mushroom', 'butterfly'] },
+  { name: 'Wing III', title: 'By Lamplight', suffix: ', By Lamplight', tint: '#2a1c3e', mix: 0.42, swaps: 3, lieBonus: 2,
+    guestProps: ['lamp', 'star', 'moon', 'crown', 'guitar', 'snowman', 'key', 'candle'] },
+  { name: 'Wing IV', title: "The Forger's Cut", suffix: ", The Forger's Cut", tint: '#6e1423', mix: 0.3, swaps: 4, lieBonus: 3,
+    guestProps: ['rocket', 'crown', 'gem', 'camera', 'guitar', 'anchor', 'snowman', 'pumpkin'] },
+];
+export const LOCALES_PER_WING = BASE_SCENES.length; // 16
+
+function mixHex(hex, tint, amount) {
+  if (!tint || !amount) return hex;
+  const a = parseInt(hex.slice(1), 16);
+  const b = parseInt(tint.slice(1), 16);
+  const ch = (shift) => Math.round(((a >> shift) & 255) * (1 - amount) + ((b >> shift) & 255) * amount);
+  return `#${[16, 8, 0].map((s) => ch(s).toString(16).padStart(2, '0')).join('')}`;
+}
+
+// Recast `swaps` slots of a locale's prop pool with wing guests. Guests are
+// taken from a per-locale rotation and never duplicate a prop already cast,
+// so every painting still fields eight distinct kinds.
+function wingProps(base, wing, localeIndex) {
+  const props = base.props.slice();
+  // Slot 0 is the locale's signature prop (the harbor's boat, the lighthouse
+  // itself) and is never recast; other slots rotate per locale.
+  const slots = [2, 4, 6, 1, 3, 5, 7].map((s) => (s + localeIndex) % 8).filter((s) => s !== 0);
+  const rng = createRandom(0x464f5247 + wing.swaps * 131 + localeIndex * 17); // 'FORG'
+  const guests = rng.sample(wing.guestProps.filter((g) => !props.includes(g)), wing.swaps);
+  guests.forEach((guest, i) => { props[slots[i]] = guest; });
+  return props;
+}
+
+// The full campaign: wing-major order, level index = wing * 16 + locale.
+export const SCENES = WINGS.flatMap((wing, wingIndex) => BASE_SCENES.map((base, localeIndex) => ({
+  name: base.name + wing.suffix,
+  shortName: base.name,
+  wing: wingIndex,
+  locale: localeIndex,
+  back: base.back,
+  sky: base.sky.map((c) => mixHex(c, wing.tint, wing.mix)),
+  ground: mixHex(base.ground, wing.tint, wing.mix * 0.8),
+  accent: mixHex(base.accent, wing.tint, wing.mix * 0.55),
+  props: wingProps(base, wing, localeIndex),
+})));
+export const LEVEL_COUNT = SCENES.length; // 64 = 16 locales x 4 wings
+export const STAR_TOTAL = LEVEL_COUNT * 3; // 192
+
+// "49/64 · Harbor at Dusk, The Forger's Cut" — the catalogue line shown in
+// the HUD and announced to screen readers, so the count is always in frame.
+export function paintingLabel(sceneIndex) {
+  return `${sceneIndex + 1}/${LEVEL_COUNT} · ${SCENES[sceneIndex].name}`;
+}
+
 // Where each prop belongs, as [topRow, bottomRow, idealRow] on the 5-row lattice
 // (row 0 = sky, row 4 = foreground). Birds, kites and moons live up top; fish,
 // boats and shells sit in the water; trees, houses and trains stand mid-to-low;
@@ -66,6 +132,10 @@ const PROP_ZONE = {
   book: [1, 3, 2], cup: [1, 3, 2], teapot: [1, 3, 2], bottle: [1, 3, 2],
   gear: [1, 3, 2], key: [1, 3, 2], globe: [1, 3, 2], hat: [1, 3, 2],
   umbrella: [1, 3, 2], lamp: [1, 3, 2], clock: [1, 3, 2], telescope: [1, 3, 1.8],
+  // wing guests (wings II-IV): anchors and pumpkins sit low, rockets fly,
+  // cameras, guitars, crowns, gems and candles keep to the shelves.
+  anchor: [3, 4, 3.8], pumpkin: [3, 4, 4], snowman: [2, 4, 3.4], rocket: [0, 1, 0.4],
+  camera: [1, 3, 2], guitar: [1, 3, 2.2], crown: [1, 3, 1.8], gem: [1, 3, 2], candle: [1, 3, 2],
 };
 const ROW_Y = (row) => 74 + row * 92;
 
@@ -73,7 +143,8 @@ const PALETTE = ['#e2543e', '#f2a65a', '#ffd76a', '#4e9a51', '#2a9d8f', '#3a7bd5
   '#7a4a9e', '#e86aa8', '#f4f1de', '#8c4a2f', '#35507a', '#c9403d'];
 // Props whose silhouette reads differently mirrored; flip lies only use these.
 const ASYMMETRIC = new Set(['boat', 'flag', 'bird', 'teapot', 'train', 'kite',
-  'telescope', 'lighthouse', 'cat', 'key', 'house', 'butterfly', 'fish']);
+  'telescope', 'lighthouse', 'cat', 'key', 'house', 'butterfly', 'fish',
+  'camera', 'guitar', 'rocket', 'candle']);
 
 let nextObjId = 1;
 
@@ -265,5 +336,10 @@ export function diffCountFor(sceneIndex, mode) {
   if (mode === 'zen') return 8;
   if (mode === 'daily') return 9;
   if (mode === 'mirror') return 10;
-  return Math.min(12, 7 + Math.floor(sceneIndex / 3)); // 16 paintings ramp 7 -> 12
+  // Campaign: 64 paintings ramp 7 -> 14 lies. Within a wing the count climbs
+  // every three locales; each later wing starts a step higher (its lieBonus),
+  // so Wing IV opens at 10 and the final paintings hide 14.
+  const wing = Math.floor(sceneIndex / LOCALES_PER_WING);
+  const locale = sceneIndex % LOCALES_PER_WING;
+  return Math.min(14, 7 + WINGS[wing].lieBonus + Math.floor(locale / 3));
 }

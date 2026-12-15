@@ -1,5 +1,6 @@
 // The gallery wall: HUD, framed paintings, magnifier, blink-compare, menus.
-import { SCENES, SCENE_W, SCENE_H, makeLevel, diffCountFor, LIE_KINDS, LIE_LABEL } from './scenes.js';
+import { SCENES, SCENE_W, SCENE_H, makeLevel, diffCountFor, LIE_KINDS, LIE_LABEL,
+  WINGS, LOCALES_PER_WING, LEVEL_COUNT, STAR_TOTAL, paintingLabel } from './scenes.js';
 import { MODES, RESTORER_PERIOD } from './engine.js';
 import { drawPainting } from './paint.js';
 import { sfx } from './audio.js';
@@ -101,12 +102,21 @@ export function getButtons(game) {
     const btns = MODES.map((m, i) => ({
       id: `mode:${m.id}`, x: 56 + i * 238, y: 196, w: 222, h: 76, label: m.name, sub: m.blurb,
     }));
-    SCENES.forEach((s, i) => {
+    // Wing tabs: the 64 campaign paintings hang sixteen to a wing.
+    WINGS.forEach((wing, i) => {
       btns.push({
-        id: `scene:${i}`, x: 56 + (i % 8) * 147, y: 316 + Math.floor(i / 8) * 190,
-        w: 136, h: 175, label: s.name, scene: i,
+        id: `wing:${i}`, x: 700 + i * 126, y: 284, w: 118, h: 36,
+        label: wing.name, sub: wing.title, wing: i,
       });
     });
+    const first = game.menuWing * LOCALES_PER_WING;
+    for (let i = 0; i < LOCALES_PER_WING; i++) {
+      const scene = first + i;
+      btns.push({
+        id: `scene:${scene}`, x: 56 + (i % 8) * 147, y: 334 + Math.floor(i / 8) * 186,
+        w: 136, h: 175, label: SCENES[scene].shortName, scene,
+      });
+    }
     return btns;
   }
   if (game.screen === 'play') {
@@ -118,7 +128,8 @@ export function getButtons(game) {
     ];
   }
   return [
-    { id: 'next', x: 440, y: 648, w: 190, h: 48, label: game.mode === 'campaign' ? 'Next painting →' : 'Play again' },
+    { id: 'next', x: 440, y: 648, w: 190, h: 48, label: game.mode !== 'campaign' ? 'Play again'
+        : game.sceneIndex === LEVEL_COUNT - 1 ? '↺ Painting 1' : 'Next painting →' },
     { id: 'replay', x: 646, y: 648, w: 140, h: 48, label: 'Replay' },
     { id: 'menu', x: 802, y: 648, w: 140, h: 48, label: 'Gallery' },
   ];
@@ -143,11 +154,11 @@ function fmtTime(sec) {
 function header(ctx, game) {
   text(ctx, 'FORGED!', 36, 40, 40, GOLD, 'left', 'Georgia, serif', '700');
   text(ctx, 'The forgery repaints itself every 20 seconds.', 232, 30, 16.5, CREAM, 'left', 'Georgia, serif', 'italic');
-  text(ctx, '16 scenes · 5 modes · 8 kinds of lies', 232, 54, 13, 'rgba(244,234,210,0.66)', 'left', sans);
+  text(ctx, `${LEVEL_COUNT} scenes · 5 modes · 8 kinds of lies`, 232, 54, 13, 'rgba(244,234,210,0.66)', 'left', sans);
 
   if (game.screen === 'menu') {
     const totalStars = Object.values(game.save.stars).reduce((a, b) => a + b, 0);
-    text(ctx, `★ ${totalStars} / 48`, W - 36, 38, 22, GOLD, 'right', sans, '700');
+    text(ctx, `★ ${totalStars} / ${STAR_TOTAL}`, W - 36, 38, 22, GOLD, 'right', sans, '700');
     if (game.save.best.blitz) text(ctx, `Blitz best ${game.save.best.blitz}`, W - 36, 66, 13, 'rgba(244,234,210,0.7)', 'right', sans);
     return;
   }
@@ -158,7 +169,7 @@ function header(ctx, game) {
   // centre: remaining counter + restorer bar
   const cx = W / 2;
   text(ctx, `${game.remaining} ${game.remaining === 1 ? 'lie' : 'lies'} left`, cx, 30, 25, CREAM, 'center', 'Georgia, serif', '700');
-  text(ctx, `${game.foundCount} of ${game.totalDiffs} found · ${game.level.scene.name}`, cx, 56, 13, 'rgba(244,234,210,0.7)', 'center', sans);
+  text(ctx, `${game.foundCount} of ${game.totalDiffs} found · ${paintingLabel(game.sceneIndex)}`, cx, 56, 13, 'rgba(244,234,210,0.7)', 'center', sans);
   if (game.restorerActive) {
     const bw = 340; const bx = cx - bw / 2; const by = 74;
     const frac = Math.max(0, game.restorerIn / RESTORER_PERIOD);
@@ -196,8 +207,24 @@ function drawMenu(ctx, game, view) {
   text(ctx, 'Click a difference · hold SPACE to blink-compare · H hint · arrows + Enter also mark · M mute', W / 2, 172, 13.5, 'rgba(244,234,210,0.62)', 'center', sans);
   const buttons = getButtons(game);
   for (const b of buttons.slice(0, 5)) drawButton(ctx, b, view);
-  text(ctx, 'THE CAMPAIGN — sixteen paintings', 56, 300, 14, GOLD, 'left', sans, '800');
-  for (const b of buttons.slice(5)) {
+  const wing = WINGS[game.menuWing];
+  text(ctx, `THE CAMPAIGN — ${LEVEL_COUNT} paintings, four wings`, 56, 292, 14, GOLD, 'left', sans, '800');
+  text(ctx, `${wing.name}: ${wing.title} · paintings ${game.menuWing * LOCALES_PER_WING + 1}–${(game.menuWing + 1) * LOCALES_PER_WING} of ${LEVEL_COUNT} · ← → switch wing`,
+    56, 312, 12.5, 'rgba(244,234,210,0.62)', 'left', sans);
+  for (const b of buttons.slice(5, 9)) {
+    const active = b.wing === game.menuWing;
+    const hover = view.mouse.x >= b.x && view.mouse.x <= b.x + b.w && view.mouse.y >= b.y && view.mouse.y <= b.y + b.h;
+    ctx.fillStyle = active ? GOLD : hover ? 'rgba(244,234,210,0.22)' : 'rgba(244,234,210,0.10)';
+    rr(ctx, b.x, b.y, b.w, b.h, 8); ctx.fill();
+    ctx.strokeStyle = active ? '#8a6420' : 'rgba(217,164,65,0.65)'; ctx.lineWidth = 1.6; ctx.stroke();
+    text(ctx, b.label, b.x + b.w / 2, b.y + 11, 13.5, active ? '#33230a' : CREAM, 'center', sans, '800');
+    let subSize = 10.5;
+    ctx.font = `${subSize}px ${sans}`;
+    while (ctx.measureText(b.sub).width > b.w - 8 && subSize > 8) { subSize -= 0.5; ctx.font = `${subSize}px ${sans}`; }
+    text(ctx, b.sub, b.x + b.w / 2, b.y + 26, subSize,
+      active ? 'rgba(51,35,10,0.8)' : 'rgba(244,234,210,0.66)', 'center', sans);
+  }
+  for (const b of buttons.slice(9)) {
     const hover = view.mouse.x >= b.x && view.mouse.x <= b.x + b.w && view.mouse.y >= b.y && view.mouse.y <= b.y + b.h;
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = hover ? 22 : 12; ctx.shadowOffsetY = 5;
@@ -206,7 +233,14 @@ function drawMenu(ctx, game, view) {
     ctx.restore();
     ctx.drawImage(scenePreview(b.scene), b.x, b.y, b.w, 121);
     if (hover) { ctx.strokeStyle = GOLD; ctx.lineWidth = 3; rr(ctx, b.x - 4, b.y - 4, b.w + 8, 129, 6); ctx.stroke(); }
-    text(ctx, `${b.scene + 1}. ${b.label.replace(/^The /, '')}`, b.x + 2, b.y + 141, 13, CREAM, 'left', 'Georgia, serif', '700');
+    const cardLabel = `${b.scene + 1}. ${b.label.replace(/^The /, '')}`;
+    let cardSize = 13;
+    ctx.font = `700 ${cardSize}px Georgia, serif`;
+    while (ctx.measureText(cardLabel).width > b.w - 4 && cardSize > 10) {
+      cardSize -= 0.5;
+      ctx.font = `700 ${cardSize}px Georgia, serif`;
+    }
+    text(ctx, cardLabel, b.x + 2, b.y + 141, cardSize, CREAM, 'left', 'Georgia, serif', '700');
     const stars = game.save.stars[b.scene] || 0;
     text(ctx, '★'.repeat(stars) + '☆'.repeat(3 - stars), b.x + b.w - 2, b.y + 161, 14, GOLD, 'right', sans);
     text(ctx, `${diffCountFor(b.scene, 'campaign')} lies`, b.x + 2, b.y + 161, 12, 'rgba(244,234,210,0.62)', 'left', sans);
