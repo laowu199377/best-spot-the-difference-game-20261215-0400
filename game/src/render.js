@@ -1,0 +1,452 @@
+// The gallery wall: HUD, framed paintings, magnifier, blink-compare, menus.
+import { SCENES, SCENE_W, SCENE_H, makeLevel, diffCountFor, LIE_LABEL } from './scenes.js';
+import { MODES, RESTORER_PERIOD } from './engine.js';
+import { drawPainting } from './paint.js';
+import { sfx } from './audio.js';
+
+export const W = 1280;
+export const H = 800;
+export const PANELS = [
+  { x: 36, y: 138, label: 'THE ORIGINAL' },
+  { x: 684, y: 138, label: 'THE FORGERY' },
+];
+const GOLD = '#d9a441';
+const CREAM = '#f4ead2';
+const INK = '#241a10';
+
+const previewCache = new Map();
+function scenePreview(index) {
+  if (!previewCache.has(index)) {
+    const c = document.createElement('canvas');
+    c.width = SCENE_W; c.height = SCENE_H;
+    drawPainting(c.getContext('2d'), makeLevel(index, 4242 + index * 131, 0), 'original');
+    previewCache.set(index, c);
+  }
+  return previewCache.get(index);
+}
+
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function text(ctx, str, x, y, size, color = CREAM, align = 'left', font = 'Georgia, serif', weight = '') {
+  ctx.font = `${weight} ${size}px ${font}`;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = color;
+  ctx.fillText(str, x, y);
+}
+const sans = 'system-ui, sans-serif';
+
+function wall(ctx) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#3a2a1c');
+  g.addColorStop(0.55, '#2c1f14');
+  g.addColorStop(1, '#1d140d');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  // damask stripes + picture-light glow
+  ctx.fillStyle = 'rgba(255,220,160,0.035)';
+  for (let x = 0; x < W; x += 64) ctx.fillRect(x, 0, 30, H);
+  for (const cx of [316, 964]) {
+    const glow = ctx.createRadialGradient(cx, 120, 30, cx, 380, 460);
+    glow.addColorStop(0, 'rgba(255,214,140,0.20)');
+    glow.addColorStop(1, 'rgba(255,214,140,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(cx - 470, 0, 940, 760);
+  }
+  ctx.fillStyle = '#140d08';
+  ctx.fillRect(0, H - 26, W, 26);
+}
+
+function frame(ctx, x, y, w, h) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.65)';
+  ctx.shadowBlur = 26;
+  ctx.shadowOffsetY = 10;
+  const g = ctx.createLinearGradient(x, y, x + w, y + h);
+  g.addColorStop(0, '#e8c268'); g.addColorStop(0.5, '#a87c2a'); g.addColorStop(1, '#e0b855');
+  ctx.fillStyle = g;
+  rr(ctx, x - 13, y - 13, w + 26, h + 26, 8); ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(60,38,8,0.9)'; ctx.lineWidth = 3;
+  rr(ctx, x - 5, y - 5, w + 10, h + 10, 4); ctx.stroke();
+  ctx.fillStyle = '#f8f3e3';
+  ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+}
+
+function plaque(ctx, cx, y, label, sub) {
+  const w = 252;
+  const g = ctx.createLinearGradient(cx - w / 2, y, cx + w / 2, y + 34);
+  g.addColorStop(0, '#c9a24d'); g.addColorStop(0.5, '#e8cc7e'); g.addColorStop(1, '#b08a34');
+  ctx.fillStyle = g;
+  rr(ctx, cx - w / 2, y, w, 34, 5); ctx.fill();
+  ctx.strokeStyle = 'rgba(70,48,10,0.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+  text(ctx, label, cx, y + 12, 15, '#3a2a08', 'center', sans, '700');
+  text(ctx, sub, cx, y + 26, 10.5, '#5a4310', 'center', sans);
+}
+
+function drawBrushIcon(ctx, x, y, s, angle = -0.7) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(angle); ctx.scale(s, s);
+  ctx.fillStyle = '#8c5a2b';
+  rr(ctx, -3.5, -26, 7, 30, 3); ctx.fill();
+  ctx.fillStyle = '#c8ccd2'; ctx.fillRect(-5, 3, 10, 7);
+  ctx.beginPath();
+  ctx.moveTo(-5, 10); ctx.quadraticCurveTo(-6, 24, 0, 30);
+  ctx.quadraticCurveTo(6, 24, 5, 10); ctx.closePath();
+  ctx.fillStyle = '#e2543e'; ctx.fill();
+  ctx.restore();
+}
+
+export function getButtons(game) {
+  if (game.screen === 'menu') {
+    const btns = MODES.map((m, i) => ({
+      id: `mode:${m.id}`, x: 56 + i * 238, y: 196, w: 222, h: 76, label: m.name, sub: m.blurb,
+    }));
+    SCENES.forEach((s, i) => {
+      btns.push({
+        id: `scene:${i}`, x: 56 + (i % 6) * 198, y: 316 + Math.floor(i / 6) * 196,
+        w: 184, h: 182, label: s.name, scene: i,
+      });
+    });
+    return btns;
+  }
+  if (game.screen === 'play') {
+    return [
+      { id: 'hint', x: 36, y: 742, w: 190, h: 40, label: 'Hint  (H)  −300' },
+      { id: 'blink', x: 238, y: 742, w: 252, h: 40, label: 'Hold to Blink  (Space)' },
+      { id: 'menu', x: 1018, y: 742, w: 110, h: 40, label: 'Gallery (Esc)' },
+      { id: 'mute', x: 1140, y: 742, w: 104, h: 40, label: sfx.muted ? 'Unmute (M)' : 'Mute (M)' },
+    ];
+  }
+  return [
+    { id: 'next', x: 440, y: 648, w: 190, h: 48, label: game.mode === 'campaign' ? 'Next painting →' : 'Play again' },
+    { id: 'replay', x: 646, y: 648, w: 140, h: 48, label: 'Replay' },
+    { id: 'menu', x: 802, y: 648, w: 140, h: 48, label: 'Gallery' },
+  ];
+}
+
+function drawButton(ctx, b, view, primary = false) {
+  const hover = view.mouse.x >= b.x && view.mouse.x <= b.x + b.w && view.mouse.y >= b.y && view.mouse.y <= b.y + b.h;
+  ctx.fillStyle = primary ? (hover ? '#e8b84d' : GOLD) : hover ? 'rgba(244,234,210,0.22)' : 'rgba(244,234,210,0.10)';
+  rr(ctx, b.x, b.y, b.w, b.h, 9); ctx.fill();
+  ctx.strokeStyle = primary ? '#8a6420' : 'rgba(217,164,65,0.65)';
+  ctx.lineWidth = 1.6; ctx.stroke();
+  text(ctx, b.label, b.x + b.w / 2, b.y + b.h / 2 - (b.sub ? 12 : 0), 16,
+    primary ? '#33230a' : CREAM, 'center', sans, '700');
+  if (b.sub) text(ctx, b.sub, b.x + b.w / 2, b.y + b.h / 2 + 15, 12, 'rgba(244,234,210,0.72)', 'center', sans);
+}
+
+function fmtTime(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function header(ctx, game) {
+  text(ctx, 'FORGED!', 36, 40, 40, GOLD, 'left', 'Georgia, serif', '700');
+  text(ctx, 'The forgery repaints itself every 20 seconds.', 232, 30, 16.5, CREAM, 'left', 'Georgia, serif', 'italic');
+  text(ctx, '12 scenes · 5 modes · 8 kinds of lies', 232, 54, 13, 'rgba(244,234,210,0.66)', 'left', sans);
+
+  if (game.screen === 'menu') {
+    const totalStars = Object.values(game.save.stars).reduce((a, b) => a + b, 0);
+    text(ctx, `★ ${totalStars} / 36`, W - 36, 38, 22, GOLD, 'right', sans, '700');
+    if (game.save.best.blitz) text(ctx, `Blitz best ${game.save.best.blitz}`, W - 36, 66, 13, 'rgba(244,234,210,0.7)', 'right', sans);
+    return;
+  }
+  // score block, right
+  text(ctx, `${game.score}`, W - 36, 34, 30, CREAM, 'right', sans, '800');
+  text(ctx, game.combo > 1 ? `COMBO ×${game.combo}` : 'SCORE', W - 36, 62, 12.5,
+    game.combo > 1 ? '#ffb454' : 'rgba(244,234,210,0.6)', 'right', sans, '700');
+  // centre: remaining counter + restorer bar
+  const cx = W / 2;
+  text(ctx, `${game.remaining} ${game.remaining === 1 ? 'lie' : 'lies'} left`, cx, 30, 25, CREAM, 'center', 'Georgia, serif', '700');
+  text(ctx, `${game.foundCount} of ${game.totalDiffs} found · ${game.level.scene.name}`, cx, 56, 13, 'rgba(244,234,210,0.7)', 'center', sans);
+  if (game.restorerActive) {
+    const bw = 340; const bx = cx - bw / 2; const by = 76;
+    const frac = Math.max(0, game.restorerIn / RESTORER_PERIOD);
+    drawBrushIcon(ctx, bx - 24, by + 8, 0.85, -0.7 + Math.sin(performance.now() / 300) * 0.08);
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    rr(ctx, bx, by, bw, 15, 7); ctx.fill();
+    const urgent = game.restorerIn < 5;
+    ctx.fillStyle = urgent ? '#e2543e' : '#f2a65a';
+    if (frac > 0.01) { rr(ctx, bx + 2, by + 2, (bw - 4) * frac, 11, 5); ctx.fill(); }
+    text(ctx, `RESTORER REPAINTS IN ${Math.ceil(game.restorerIn)}s`, cx, by + 8, 11.5, '#fff6e0', 'center', sans, '800');
+  } else if (game.mode === 'zen') {
+    text(ctx, 'Zen: the restorer is on holiday', cx, 84, 13, 'rgba(168,230,180,0.9)', 'center', sans, 'italic');
+  }
+  // clock, left under title
+  const clock = game.mode === 'blitz' ? `⏱ ${fmtTime(game.timeLeft)}` : fmtTime(game.elapsed);
+  text(ctx, clock, 36, 78, 20, game.mode === 'blitz' && game.timeLeft < 11 ? '#e2543e' : CREAM, 'left', sans, '700');
+  if (game.mode === 'blitz') text(ctx, `exposed ×${game.chain}`, 128, 78, 14, 'rgba(244,234,210,0.75)', 'left', sans);
+  if (game.mode === 'mirror') text(ctx, 'MIRROR ROOM', 36, 104, 13, '#9fd8ef', 'left', sans, '800');
+  if (game.mode === 'daily') text(ctx, 'DAILY FORGERY', 36, 104, 13, '#9fd8ef', 'left', sans, '800');
+}
+
+function drawMenu(ctx, game, view) {
+  text(ctx, 'You are the gallery authenticator. The right-hand painting is a forgery —', W / 2, 118, 18, CREAM, 'center');
+  text(ctx, 'and every 20 seconds the restorer repaints one lie you have not caught yet. It moves. Hurry.', W / 2, 144, 18, CREAM, 'center');
+  text(ctx, 'Click a difference · hold SPACE to blink-compare · H hint · arrows + Enter also mark · M mute', W / 2, 172, 13.5, 'rgba(244,234,210,0.62)', 'center', sans);
+  const buttons = getButtons(game);
+  for (const b of buttons.slice(0, 5)) drawButton(ctx, b, view);
+  text(ctx, 'THE CAMPAIGN — twelve paintings', 56, 300, 14, GOLD, 'left', sans, '800');
+  for (const b of buttons.slice(5)) {
+    const hover = view.mouse.x >= b.x && view.mouse.x <= b.x + b.w && view.mouse.y >= b.y && view.mouse.y <= b.y + b.h;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = hover ? 22 : 12; ctx.shadowOffsetY = 5;
+    ctx.fillStyle = '#a87c2a';
+    rr(ctx, b.x - 4, b.y - 4, b.w + 8, 138, 6); ctx.fill();
+    ctx.restore();
+    ctx.drawImage(scenePreview(b.scene), b.x, b.y, b.w, 130);
+    if (hover) { ctx.strokeStyle = GOLD; ctx.lineWidth = 3; rr(ctx, b.x - 4, b.y - 4, b.w + 8, 138, 6); ctx.stroke(); }
+    text(ctx, `${b.scene + 1}. ${b.label.replace(/^The /, '')}`, b.x + 2, b.y + 148, 14, CREAM, 'left', 'Georgia, serif', '700');
+    const stars = game.save.stars[b.scene] || 0;
+    text(ctx, '★'.repeat(stars) + '☆'.repeat(3 - stars), b.x + b.w - 2, b.y + 148, 15, GOLD, 'right', sans);
+    text(ctx, `${diffCountFor(b.scene, 'campaign')} lies`, b.x + 2, b.y + 168, 12, 'rgba(244,234,210,0.62)', 'left', sans);
+  }
+}
+
+function panelTransform(ctx, panel, mirror) {
+  ctx.translate(panel.x, panel.y);
+  if (mirror) { ctx.translate(SCENE_W, 0); ctx.scale(-1, 1); }
+}
+
+function drawFoundRings(ctx, game, panel, mirror) {
+  ctx.save();
+  panelTransform(ctx, panel, mirror);
+  for (const d of game.level.diffs) {
+    if (!d.found) continue;
+    ctx.beginPath(); ctx.arc(d.x, d.y, 34, 0, Math.PI * 2);
+    ctx.strokeStyle = '#37d67a'; ctx.lineWidth = 4.5; ctx.stroke();
+    ctx.beginPath(); ctx.arc(d.x, d.y, 39, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2; ctx.stroke();
+    // tick badge
+    ctx.beginPath(); ctx.arc(d.x + 27, d.y - 27, 11, 0, Math.PI * 2);
+    ctx.fillStyle = '#37d67a'; ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(d.x + 21.5, d.y - 27); ctx.lineTo(d.x + 25.5, d.y - 22.5);
+    ctx.lineTo(d.x + 33, d.y - 32); ctx.stroke();
+  }
+  if (game.hintMark) {
+    const pulse = 62 + Math.sin(game.hintMark.t * 7) * 7;
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath(); ctx.arc(game.hintMark.x, game.hintMark.y, pulse, 0, Math.PI * 2);
+    ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+}
+
+function drawPlay(ctx, game, view) {
+  const mirror = game.mode === 'mirror';
+  PANELS.forEach((panel, i) => {
+    frame(ctx, panel.x, panel.y, SCENE_W, SCENE_H);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(panel.x, panel.y, SCENE_W, SCENE_H); ctx.clip();
+    panelTransform(ctx, panel, i === 1 && mirror);
+    drawPainting(ctx, game.level, i === 1 ? 'forgery' : 'original');
+    ctx.restore();
+    drawFoundRings(ctx, game, panel, i === 1 && mirror);
+    plaque(ctx, panel.x + SCENE_W / 2, panel.y + SCENE_H + 22, panel.label,
+      i === 0 ? game.level.scene.name : mirror ? 'mirrored — left is right' : 'spot the lies');
+  });
+
+  // brush animation sweeping the spot where a lie used to be (forgery only)
+  if (game.brushAnim) {
+    const p = PANELS[1];
+    const t = game.brushAnim.t;
+    const bx = p.x + (mirror ? SCENE_W - game.brushAnim.x : game.brushAnim.x);
+    const by = p.y + game.brushAnim.y;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - t / 1.15);
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.4 + t * 3;
+      const r = 12 + t * 58 + (i % 4) * 7;
+      ctx.beginPath(); ctx.arc(bx + Math.cos(a) * r, by + Math.sin(a) * r * 0.7, 4.5 - t * 2, 0, Math.PI * 2);
+      ctx.fillStyle = ['#e2543e', '#ffd76a', '#3a7bd5', '#f4f1de'][i % 4];
+      ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(bx, by, 26 + t * 44, 0, Math.PI * 2);
+    ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 3.5; ctx.stroke();
+    drawBrushIcon(ctx, bx + Math.sin(t * 9) * 26, by - 18 + Math.cos(t * 7) * 8, 1.5, -0.7 + Math.sin(t * 9) * 0.35);
+    ctx.restore();
+  }
+
+  // ripples + floating score text
+  for (const r of game.ripples) {
+    const panel = PANELS[r.panel];
+    const x = panel.x + (r.panel === 1 && mirror ? SCENE_W - r.x : r.x);
+    const y = panel.y + r.y;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - r.t / 0.7);
+    ctx.beginPath(); ctx.arc(x, y, 14 + r.t * 46, 0, Math.PI * 2);
+    ctx.strokeStyle = r.good ? '#37d67a' : '#e2543e'; ctx.lineWidth = 4; ctx.stroke();
+    if (!r.good) {
+      ctx.strokeStyle = '#e2543e'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x - 11, y - 11); ctx.lineTo(x + 11, y + 11);
+      ctx.moveTo(x + 11, y - 11); ctx.lineTo(x - 11, y + 11);
+      ctx.stroke();
+    }
+    text(ctx, r.text, x, y - 34 - r.t * 34, 21, r.good ? '#7df0a8' : '#ff9a8a', 'center', sans, '800');
+    ctx.restore();
+  }
+
+  if (game.blinkHeld) drawBlink(ctx, game);
+  else drawMagnifier(ctx, game, view);
+
+  if (game.toastT > 0 && game.toast && !game.blinkHeld) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, game.toastT / 0.5);
+    const w = Math.min(880, 30 + game.toast.length * 9.2);
+    ctx.fillStyle = 'rgba(20,13,7,0.88)';
+    rr(ctx, W / 2 - w / 2, 700, w, 34, 17); ctx.fill();
+    ctx.strokeStyle = 'rgba(217,164,65,0.6)'; ctx.lineWidth = 1.4; ctx.stroke();
+    text(ctx, game.toast, W / 2, 717, 16, CREAM, 'center', sans, '600');
+    ctx.restore();
+  }
+  for (const b of getButtons(game)) drawButton(ctx, b, view, b.id === 'blink' && game.blinkHeld);
+  text(ctx, 'magnifier follows your mouse · click either painting', 640, 762, 12.5, 'rgba(244,234,210,0.55)', 'center', sans);
+}
+
+function drawBlink(ctx, game) {
+  // Both paintings in one frame, flashing: lies jump out at you.
+  const showForgery = Math.floor(game.blinkPhase / 0.38) % 2 === 1;
+  const w = 640; const h = Math.round(w * SCENE_H / SCENE_W);
+  const x = W / 2 - w / 2; const y = 128;
+  ctx.fillStyle = 'rgba(12,8,4,0.72)';
+  ctx.fillRect(0, 104, W, 592);
+  frame(ctx, x, y, w, h);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.translate(x, y); ctx.scale(w / SCENE_W, h / SCENE_H);
+  drawPainting(ctx, game.level, showForgery ? 'forgery' : 'original');
+  ctx.restore();
+  ctx.fillStyle = showForgery ? '#e2543e' : '#2a9d8f';
+  rr(ctx, W / 2 - 150, y + h + 22, 300, 36, 18); ctx.fill();
+  text(ctx, showForgery ? 'BLINK — THE FORGERY' : 'BLINK — THE ORIGINAL', W / 2, y + h + 40, 16, '#fff', 'center', sans, '800');
+}
+
+function drawMagnifier(ctx, game, view) {
+  const { mouse } = view;
+  const panelIndex = PANELS.findIndex((p) => mouse.x >= p.x && mouse.x <= p.x + SCENE_W
+    && mouse.y >= p.y && mouse.y <= p.y + SCENE_H);
+  if (panelIndex < 0 || game.screen !== 'play') {
+    if (mouse.inside) { // small brass cursor off-painting
+      ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 7, 0, Math.PI * 2);
+      ctx.strokeStyle = GOLD; ctx.lineWidth = 2.4; ctx.stroke();
+      ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 1.8, 0, Math.PI * 2);
+      ctx.fillStyle = GOLD; ctx.fill();
+    }
+    return;
+  }
+  const panel = PANELS[panelIndex];
+  const mirror = game.mode === 'mirror' && panelIndex === 1;
+  const lx = mirror ? SCENE_W - (mouse.x - panel.x) : mouse.x - panel.x;
+  const ly = mouse.y - panel.y;
+  const R = 92; const zoom = 1.9;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+  ctx.beginPath(); ctx.arc(mouse.x, mouse.y, R, 0, Math.PI * 2);
+  ctx.fillStyle = '#000'; ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath(); ctx.arc(mouse.x, mouse.y, R, 0, Math.PI * 2); ctx.clip();
+  ctx.translate(mouse.x, mouse.y);
+  // In the Mirror Room the lens shows the painting flipped, centred on lx.
+  ctx.scale(mirror ? -zoom : zoom, zoom);
+  ctx.translate(-lx, -ly);
+  drawPainting(ctx, game.level, panelIndex === 1 ? 'forgery' : 'original');
+  // found rings inside the lens too
+  for (const d of game.level.diffs) {
+    if (!d.found) continue;
+    ctx.beginPath(); ctx.arc(d.x, d.y, 34, 0, Math.PI * 2);
+    ctx.strokeStyle = '#37d67a'; ctx.lineWidth = 3; ctx.stroke();
+  }
+  ctx.restore();
+  // brass rim + handle + crosshair
+  ctx.beginPath(); ctx.arc(mouse.x, mouse.y, R, 0, Math.PI * 2);
+  ctx.strokeStyle = GOLD; ctx.lineWidth = 7; ctx.stroke();
+  ctx.beginPath(); ctx.arc(mouse.x, mouse.y, R - 5, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255,246,220,0.75)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.save();
+  ctx.translate(mouse.x + R * 0.72, mouse.y + R * 0.72);
+  ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = '#6b4423';
+  rr(ctx, -9, 0, 18, 64, 8); ctx.fill();
+  ctx.fillStyle = GOLD; ctx.fillRect(-9, 0, 18, 10);
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(226,84,62,0.9)'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(mouse.x - 13, mouse.y); ctx.lineTo(mouse.x + 13, mouse.y);
+  ctx.moveTo(mouse.x, mouse.y - 13); ctx.lineTo(mouse.x, mouse.y + 13);
+  ctx.stroke();
+}
+
+function drawResults(ctx, game, view) {
+  drawPlayBackdrop(ctx, game);
+  ctx.fillStyle = 'rgba(14,9,5,0.66)';
+  ctx.fillRect(0, 104, W, 696);
+  const cx = W / 2;
+  ctx.fillStyle = '#f6ecd4';
+  rr(ctx, cx - 330, 150, 660, 470, 16); ctx.fill();
+  ctx.strokeStyle = GOLD; ctx.lineWidth = 5; ctx.stroke();
+  const title = game.mode === 'blitz'
+    ? (game.chain > 0 ? 'Time! The gallery closes.' : 'Time! No painting exposed.')
+    : game.won ? 'Forgery exposed!' : 'The restorer wins…';
+  text(ctx, title, cx, 202, 38, INK, 'center', 'Georgia, serif', '700');
+  text(ctx, `${game.level.scene.name} · ${MODES.find((m) => m.id === game.mode).name}`, cx, 238, 16, '#7a5c34', 'center', sans);
+  // stars
+  for (let i = 0; i < 3; i++) {
+    const x = cx + (i - 1) * 92;
+    const earned = i < game.stars;
+    text(ctx, earned ? '★' : '☆', x, 296, 74, earned ? GOLD : '#c9b896', 'center', sans);
+  }
+  const rows = [
+    ['Score', `${game.score}`],
+    ['Lies caught', game.mode === 'blitz' ? `${game.chain} paintings` : `${game.foundCount} / ${game.totalDiffs}`],
+    ['Time', fmtTime(game.elapsed)],
+    ['Best combo', `×${Math.max(1, game.bestCombo)}`],
+    ['Mistakes', `${game.mistakes}`],
+    ['Hints used', `${game.hintsUsed}`],
+    ['Times repainted', `${game.restorations}`],
+  ];
+  rows.forEach(([k, v], i) => {
+    const y = 356 + i * 33;
+    if (i % 2 === 0) { ctx.fillStyle = 'rgba(217,164,65,0.14)'; rr(ctx, cx - 250, y - 15, 500, 30, 6); ctx.fill(); }
+    text(ctx, k, cx - 230, y, 16.5, '#5a4630', 'left', sans);
+    text(ctx, v, cx + 230, y, 16.5, INK, 'right', sans, '700');
+  });
+  if (game.foundLog.length) {
+    const kinds = [...new Set(game.foundLog)].map((t) => LIE_LABEL[t]).join(' · ');
+    text(ctx, `Lies you caught: ${kinds}`, cx, 598, 13.5, '#7a5c34', 'center', sans, 'italic');
+  }
+  for (const b of getButtons(game)) drawButton(ctx, b, view, b.id === 'next');
+}
+
+function drawPlayBackdrop(ctx, game) {
+  const mirror = game.mode === 'mirror';
+  PANELS.forEach((panel, i) => {
+    frame(ctx, panel.x, panel.y, SCENE_W, SCENE_H);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(panel.x, panel.y, SCENE_W, SCENE_H); ctx.clip();
+    panelTransform(ctx, panel, i === 1 && mirror);
+    drawPainting(ctx, game.level, i === 1 ? 'forgery' : 'original');
+    ctx.restore();
+    drawFoundRings(ctx, game, panel, i === 1 && mirror);
+  });
+}
+
+export function draw(ctx, game, view) {
+  wall(ctx);
+  header(ctx, game);
+  if (game.screen === 'menu') drawMenu(ctx, game, view);
+  else if (game.screen === 'play') drawPlay(ctx, game, view);
+  else drawResults(ctx, game, view);
+  if (view.keyboardCursor && game.screen === 'play') {
+    const { x, y } = view.keyboardCursor;
+    ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x, y, 20, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - 28, y); ctx.lineTo(x - 10, y); ctx.moveTo(x + 10, y); ctx.lineTo(x + 28, y);
+    ctx.moveTo(x, y - 28); ctx.lineTo(x, y - 10); ctx.moveTo(x, y + 10); ctx.lineTo(x, y + 28);
+    ctx.stroke();
+  }
+}
