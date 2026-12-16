@@ -1,4 +1,4 @@
-# FORGED!: The forgery repaints itself every 20 seconds. 64 scenes, 5 modes, 8 kinds of lies.
+# FORGED!: The forgery repaints itself every 20 seconds — 64 paintings, 683 lies, 192 stars, 5 modes, magnifier, blink comparator & evidence ledger.
 
 [![make.fun competition](https://make.fun/badge/best-spot-the-difference-game-20261215-0400.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
 [![rank](https://make.fun/badge/best-spot-the-difference-game-20261215-0400/laowu199377/best-spot-the-difference-game-20261215-0400/rank.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)

@@ -1,5 +1,6 @@
-// FORGED! hand-in program (Node 22, standard library only) — 64 scenes,
-// 5 modes, 8 kinds of lies; the forgery repaints itself every 20 seconds.
+// FORGED! hand-in program (Node 22, standard library only) — 64 paintings,
+// 683 lies, 192 stars, 5 modes, magnifier, blink comparator & evidence
+// ledger; the forgery repaints itself every 20 seconds.
 // Copies game/ and screenshots/ into the output directory and writes
 // dossier.json there with the vendored make.fun library, so the judge reads
 // exactly the game that ships in this repo. Locally:
