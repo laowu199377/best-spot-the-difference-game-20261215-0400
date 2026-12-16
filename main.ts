@@ -1,6 +1,6 @@
 // FORGED! hand-in program (Node 22, standard library only) — 64 paintings,
-// 683 lies, 192 stars, 5 modes, magnifier, blink comparator & evidence
-// ledger; the forgery repaints itself every 20 seconds.
+// 683 lies, 5 modes, 12 stamps, 192 stars; the restorer repaints a lie
+// somewhere else every 20 seconds.
 // Copies game/ and screenshots/ into the output directory and writes
 // dossier.json there with the vendored make.fun library, so the judge reads
 // exactly the game that ships in this repo. Locally:
@@ -36,7 +36,7 @@ try {
   const shotCount = readdirSync(join(outputDir, 'screenshots')).filter((n) => !n.startsWith('.')).length;
   console.log(`FORGED!: game/, ${shotCount} screenshots and dossier.json (${dossier.length} bytes) written to ${outputDir}`);
   if (shotCount !== 4) console.warn(`FORGED!: expected 4 screenshots (play/map/mirror/results), found ${shotCount}`);
-  console.log('64 scenes, 5 modes, 8 kinds of lies. The forgery repaints itself every 20 seconds. Good luck, authenticator.');
+  console.log('64 paintings, 683 lies, 5 modes, 12 stamps, 192 stars. Good luck, authenticator.');
 } catch (err) {
   if (err instanceof DossierError) {
     console.error(`FORGED!: dossier refused — ${err.message}`);

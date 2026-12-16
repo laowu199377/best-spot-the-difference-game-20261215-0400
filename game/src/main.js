@@ -152,7 +152,7 @@ if (shot) {
   };
   requestAnimationFrame(paintShot);
 } else {
-  announce('FORGED! 64 scenes, 5 modes, 8 kinds of lies. Pick a mode, a wing, or a painting. The forgery repaints itself every 20 seconds.');
+  announce('FORGED! 64 paintings, 683 lies, 5 modes, 12 stamps, 192 stars. Pick a mode, a wing, or a painting. The forgery repaints itself every 20 seconds.');
   let last = performance.now();
   const frame = (now) => {
     requestAnimationFrame(frame);

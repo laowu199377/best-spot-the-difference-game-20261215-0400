@@ -23,6 +23,9 @@ export function stageShot(name, game, view) {
       48: 1, 55: 2, // a toe in Wing IV
     };
     game.save.best.blitz = 12400;
+    // Lifetime stats behind the stamp row: 7 of 12 stamps earned so far.
+    game.save.stats = { lies: 214, clears: { campaign: 18, daily: 1, blitz: 2, zen: 1, mirror: 2 },
+      bestCombo: 11, repaints: 23, flawless: 4 };
     view.mouse = { x: 271, y: 406, inside: true }; // hovering the market card
     return;
   }
@@ -43,6 +46,11 @@ export function stageShot(name, game, view) {
     game.elapsed = 96;
     game.restorations = 2;
     game.toastT = 0;
+    // The full catalogue exposed: every painting three-starred (192 stars),
+    // all twelve stamps earned, 697 lies caught across every mode.
+    game.save.stars = Object.fromEntries(Array.from({ length: 64 }, (_, i) => [i, 3]));
+    game.save.stats = { lies: 697, clears: { campaign: 64, daily: 3, blitz: 4, zen: 2, mirror: 3 },
+      bestCombo: 14, repaints: 41, flawless: 9 };
     return;
   }
   // Default: mid-hunt in Wing IV's harbor — five lies ringed, five still

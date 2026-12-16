@@ -1,4 +1,4 @@
-# FORGED!: The forgery repaints itself every 20 seconds — 64 paintings, 683 lies, 192 stars, 5 modes, magnifier, blink comparator & evidence ledger.
+# FORGED!: Every 20 seconds the restorer repaints an uncaught lie somewhere else. 64 paintings, 683 lies, 5 modes, 12 stamps, 192 stars.
 
 [![make.fun competition](https://make.fun/badge/best-spot-the-difference-game-20261215-0400.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
 [![rank](https://make.fun/badge/best-spot-the-difference-game-20261215-0400/laowu199377/best-spot-the-difference-game-20261215-0400/rank.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
@@ -35,7 +35,7 @@ server, e.g. `node serve.ts`). No network, no build step, no dependencies.
 - Wrong clicks cost 150 and break your combo; fast catches chain combo
   bonuses, and beating the restorer's clock pays extra
 
-## Sixty-four paintings, five modes, eight kinds of lies
+## Sixty-four paintings, 683 lies, five modes, twelve stamps
 
 The campaign hangs **64 paintings in four wings of sixteen**. Sixteen locales
 — Harbor at Dusk, The Morning Market, Observatory Roof, Platform Nine, The
@@ -47,7 +47,7 @@ repainted in wet blues with two cast members recast; **Wing III, By
 Lamplight** in deep violet dark with three recast; and **Wing IV, The
 Forger's Cut** in oxblood with four recast and the most lies. Nine guest prop
 kinds join from Wing II on — anchor, camera, guitar, snowman, pumpkin, crown,
-gem, rocket and candle — taking the cast to 43 vector prop kinds, and every
+gem, rocket and candle — taking the cast to 42 vector prop kinds, and every
 painting keeps its locale's signature prop (the harbor never loses its boat).
 Lie counts ramp from 7 in the first painting to 14 in the last; each wing
 starts a step higher than the one before. The hangings differ in atmosphere
@@ -75,8 +75,17 @@ forgery hangs mirrored, left is right).
 The eight lies: recoloured, painted out, painted in, moved, resized,
 flipped, re-patterned (stripes/dots/chequer) and recounted — every prop
 wears little brass studs, and sometimes the forgery gets the count wrong.
-Progress, stars and best scores persist in `localStorage`; all sound is
-synthesised WebAudio (chimes, brush swishes, a wrong-note thud).
+The 64 campaign paintings hide **683 lies in total** (147 + 163 + 179 + 194
+across the four wings, summed in code as `TOTAL_LIES`), cast from 42 vector
+prop kinds (`PROP_KIND_COUNT`). Twelve **authenticator stamps** track a
+lifetime of play — First Exposure, Wing Walker, Half the Gallery, Full
+Catalogue, Star Collector, The 192 Club, Lie Hunter (100 lies), Lie
+Archivist (683 lies), Combo x10, Wet Paint Survivor (20 repaints), Flawless
+Eye and Five Rooms (a clear in every mode) — shown as a stamp row along the
+gallery floor and counted on the results card.
+
+Progress, stars, stamps and best scores persist in `localStorage`; all sound
+is synthesised WebAudio (chimes, brush swishes, a wrong-note thud).
 
 ## Layout
 
@@ -95,8 +104,9 @@ synthesised WebAudio (chimes, brush swishes, a wrong-note thud).
 1. `1-play.jpg` — mid-hunt in Wing IV's harbor (painting 49 of 64): five
    lies ringed, five still hiding, the evidence column tracking each kind,
    the restorer seven seconds from repainting, magnifier in hand
-2. `2-map.jpg` — the gallery: five modes, the four wing tabs, and Wing III's
-   sixteen paintings (33–48 of 64) with their stars
+2. `2-map.jpg` — the gallery: five modes, the four wing tabs, Wing III's
+   sixteen paintings (33–48 of 64) with their stars, and the stamp row
+   (7 of 12 earned, 214 lies caught lifetime)
 3. `3-mirror.jpg` — Mirror Room at Lighthouse Point, By Lamplight, forgery
    flipped, evidence column between the frames
 4. `4-results.jpg` — painting 64 exposed: stars and the full tally

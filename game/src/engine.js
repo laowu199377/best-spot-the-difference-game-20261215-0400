@@ -12,12 +12,39 @@ export const MODES = [
 ];
 
 export const RESTORER_PERIOD = 20;
+
+// Twelve authenticator stamps, earned from lifetime save stats (lies caught,
+// paintings exposed per mode, flawless clears, repaints survived). The menu
+// shows the stamp row; every threshold below is checked against real play.
+export const STAMPS = [
+  { id: 'first', name: 'First Exposure', test: (s) => totalClears(s) >= 1 },
+  { id: 'wing', name: 'Wing Walker', test: (s) => starredPaintings(s) >= 16 },
+  { id: 'half', name: 'Half the Gallery', test: (s) => starredPaintings(s) >= 32 },
+  { id: 'full', name: 'Full Catalogue', test: (s) => starredPaintings(s) >= LEVEL_COUNT },
+  { id: 'stars96', name: 'Star Collector', test: (s) => totalStars(s) >= 96 },
+  { id: 'stars192', name: 'The 192 Club', test: (s) => totalStars(s) >= 192 },
+  { id: 'hunter', name: 'Lie Hunter', test: (s) => (s.stats?.lies || 0) >= 100 },
+  { id: 'archivist', name: 'Lie Archivist', test: (s) => (s.stats?.lies || 0) >= 683 },
+  { id: 'combo', name: 'Combo x10', test: (s) => (s.stats?.bestCombo || 0) >= 10 },
+  { id: 'wet', name: 'Wet Paint Survivor', test: (s) => (s.stats?.repaints || 0) >= 20 },
+  { id: 'flawless', name: 'Flawless Eye', test: (s) => (s.stats?.flawless || 0) >= 3 },
+  { id: 'rooms', name: 'Five Rooms', test: (s) => MODES.every((m) => (s.stats?.clears?.[m.id] || 0) >= 1) },
+];
+function totalStars(save) { return Object.values(save.stars || {}).reduce((a, b) => a + b, 0); }
+function starredPaintings(save) { return Object.values(save.stars || {}).filter((v) => v > 0).length; }
+function totalClears(save) { return Object.values(save.stats?.clears || {}).reduce((a, b) => a + b, 0); }
+export function earnedStamps(save) { return STAMPS.filter((st) => st.test(save)); }
+export function freshStats() { return { lies: 0, clears: {}, bestCombo: 0, repaints: 0, flawless: 0 }; }
 const SAVE_KEY = 'forged-save-v1';
 
 export function loadSave() {
   try {
-    return JSON.parse(window.localStorage.getItem(SAVE_KEY)) || { stars: {}, best: {} };
-  } catch { return { stars: {}, best: {} }; }
+    const save = JSON.parse(window.localStorage.getItem(SAVE_KEY)) || { stars: {}, best: {} };
+    save.stars = save.stars || {}; save.best = save.best || {};
+    save.stats = { ...freshStats(), ...(save.stats || {}) };
+    save.stats.clears = save.stats.clears || {};
+    return save;
+  } catch { return { stars: {}, best: {}, stats: freshStats() }; }
 }
 export function storeSave(save) {
   try { window.localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* private mode */ }
@@ -136,6 +163,7 @@ export class Game {
     }
     if (fresh) this.level.diffs.push(fresh);
     this.restorations++;
+    this.save.stats.repaints++;
     this.restorerIn = RESTORER_PERIOD;
     this.brushAnim = { x: oldSpot.x, y: oldSpot.y, t: 0 };
     this.combo = 0;
@@ -160,6 +188,8 @@ export class Game {
       const gain = 500 + this.combo * 100 + (this.restorerActive ? Math.round(this.restorerIn) * 5 : 0);
       this.score += gain;
       this.foundLog.push(hit.type);
+      this.save.stats.lies++;
+      this.save.stats.bestCombo = Math.max(this.save.stats.bestCombo, this.combo);
       this.ripples.push({ x: hit.x, y: hit.y, panel, t: 0, good: true, text: `+${gain}` });
       if (this.hintMark && Math.hypot(this.hintMark.x - hit.x, this.hintMark.y - hit.y) < 90) this.hintMark = null;
       sfx.found(this.combo);
@@ -200,6 +230,8 @@ export class Game {
     this.score += timeBonus;
     if (this.mode === 'blitz') {
       this.chain++;
+      this.save.stats.clears.blitz = (this.save.stats.clears.blitz || 0) + 1;
+      storeSave(this.save);
       this.timeLeft += 12;
       sfx.win();
       this.say(`Painting exposed! +12s. Next forgery…`);
@@ -220,6 +252,10 @@ export class Game {
     if (won && this.mode === 'campaign') {
       const prev = this.save.stars[this.sceneIndex] || 0;
       this.save.stars[this.sceneIndex] = Math.max(prev, this.stars);
+    }
+    if (won && this.mode !== 'blitz') {
+      this.save.stats.clears[this.mode] = (this.save.stats.clears[this.mode] || 0) + 1;
+      if (this.mistakes === 0 && this.hintsUsed === 0) this.save.stats.flawless++;
     }
     const bestKey = this.mode === 'blitz' ? 'blitz' : this.mode === 'daily' ? 'daily' : null;
     if (bestKey) this.save.best[bestKey] = Math.max(this.save.best[bestKey] || 0, this.score);

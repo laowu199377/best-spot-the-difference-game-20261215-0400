@@ -1,5 +1,5 @@
 // Vector painting: backdrops for the sixteen locales (hung in four wings,
-// 64 paintings) and 43 prop kinds drawn from primitives — the original cast
+// 64 paintings) and 42 prop kinds drawn from primitives — the original cast
 // plus nine wing guests (anchor, camera, guitar, snowman, pumpkin, crown,
 // gem, rocket, candle) that join from Wing II on. No images, no fonts beyond
 // the system stack — everything is canvas.

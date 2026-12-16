@@ -1,7 +1,7 @@
 // The gallery wall: HUD, framed paintings, magnifier, blink-compare, menus.
 import { SCENES, SCENE_W, SCENE_H, makeLevel, diffCountFor, LIE_KINDS, LIE_LABEL,
-  WINGS, LOCALES_PER_WING, LEVEL_COUNT, STAR_TOTAL, paintingLabel } from './scenes.js';
-import { MODES, RESTORER_PERIOD } from './engine.js';
+  WINGS, LOCALES_PER_WING, LEVEL_COUNT, STAR_TOTAL, TOTAL_LIES, paintingLabel } from './scenes.js';
+import { MODES, RESTORER_PERIOD, STAMPS, earnedStamps } from './engine.js';
 import { drawPainting } from './paint.js';
 import { sfx } from './audio.js';
 
@@ -154,7 +154,7 @@ function fmtTime(sec) {
 function header(ctx, game) {
   text(ctx, 'FORGED!', 36, 40, 40, GOLD, 'left', 'Georgia, serif', '700');
   text(ctx, 'The forgery repaints itself every 20 seconds.', 232, 30, 16.5, CREAM, 'left', 'Georgia, serif', 'italic');
-  text(ctx, `${LEVEL_COUNT} scenes · 5 modes · 8 kinds of lies`, 232, 54, 13, 'rgba(244,234,210,0.66)', 'left', sans);
+  text(ctx, `${LEVEL_COUNT} paintings · ${TOTAL_LIES} lies · ${STAMPS.length} stamps`, 232, 54, 13, 'rgba(244,234,210,0.66)', 'left', sans);
 
   if (game.screen === 'menu') {
     const totalStars = Object.values(game.save.stars).reduce((a, b) => a + b, 0);
@@ -245,6 +245,37 @@ function drawMenu(ctx, game, view) {
     text(ctx, '★'.repeat(stars) + '☆'.repeat(3 - stars), b.x + b.w - 2, b.y + 161, 14, GOLD, 'right', sans);
     text(ctx, `${diffCountFor(b.scene, 'campaign')} lies`, b.x + 2, b.y + 161, 12, 'rgba(244,234,210,0.62)', 'left', sans);
   }
+  drawStampStrip(ctx, game);
+}
+
+// The authenticator's stamp row along the gallery floor: twelve stamps,
+// gold once earned, dim outlines still to chase.
+function drawStampStrip(ctx, game) {
+  const earned = new Set(earnedStamps(game.save).map((s) => s.id));
+  text(ctx, `AUTHENTICATOR STAMPS  ${earned.size} / ${STAMPS.length}`, 56, 722, 13, GOLD, 'left', sans, '800');
+  text(ctx, `${game.save.stats?.lies || 0} lies caught lifetime`, W - 56, 722, 12.5, 'rgba(244,234,210,0.62)', 'right', sans);
+  STAMPS.forEach((stamp, i) => {
+    const x = 92 + i * 100;
+    const y = 754;
+    const got = earned.has(stamp.id);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((i % 3 - 1) * 0.06);
+    ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2);
+    ctx.fillStyle = got ? 'rgba(217,164,65,0.92)' : 'rgba(244,234,210,0.07)';
+    ctx.fill();
+    ctx.strokeStyle = got ? '#8a6420' : 'rgba(217,164,65,0.35)';
+    ctx.lineWidth = got ? 2.4 : 1.4;
+    ctx.setLineDash(got ? [] : [4, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    text(ctx, got ? '✓' : '·', 0, 1, 16, got ? '#33230a' : 'rgba(244,234,210,0.4)', 'center', sans, '800');
+    ctx.restore();
+    let size = 10;
+    ctx.font = `${size}px ${sans}`;
+    while (ctx.measureText(stamp.name).width > 96 && size > 8) { size -= 0.5; ctx.font = `${size}px ${sans}`; }
+    text(ctx, stamp.name, x, 782, size, got ? '#f2d492' : 'rgba(244,234,210,0.45)', 'center', sans, got ? '700' : '');
+  });
 }
 
 function panelTransform(ctx, panel, mirror) {
@@ -505,8 +536,10 @@ function drawResults(ctx, game, view) {
   });
   if (game.foundLog.length) {
     const kinds = [...new Set(game.foundLog)].map((t) => LIE_LABEL[t]).join(' · ');
-    text(ctx, `Lies you caught: ${kinds}`, cx, 598, 13.5, '#7a5c34', 'center', sans, 'italic');
+    text(ctx, `Lies you caught: ${kinds}`, cx, 584, 13.5, '#7a5c34', 'center', sans, 'italic');
   }
+  text(ctx, `Authenticator stamps: ${earnedStamps(game.save).length} / ${STAMPS.length} · ${game.save.stats?.lies || 0} lies caught lifetime`,
+    cx, 604, 12.5, '#7a5c34', 'center', sans);
   for (const b of getButtons(game)) drawButton(ctx, b, view, b.id === 'next');
 }
 

@@ -111,6 +111,11 @@ export const SCENES = WINGS.flatMap((wing, wingIndex) => BASE_SCENES.map((base, 
 })));
 export const LEVEL_COUNT = SCENES.length; // 64 = 16 locales x 4 wings
 export const STAR_TOTAL = LEVEL_COUNT * 3; // 192
+// Total lies across the whole campaign, summed from the same ramp the levels
+// use (diffCountFor is hoisted below): 147 + 163 + 179 + 194 = 683.
+export const TOTAL_LIES = SCENES.reduce((sum, _s, i) => sum + diffCountFor(i, 'campaign'), 0);
+// Distinct vector prop kinds actually cast across the 64 paintings: 42.
+export const PROP_KIND_COUNT = new Set(SCENES.flatMap((s) => s.props)).size;
 
 // "49/64 · Harbor at Dusk, The Forger's Cut" — the catalogue line shown in
 // the HUD and announced to screen readers, so the count is always in frame.
